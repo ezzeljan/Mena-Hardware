@@ -227,6 +227,8 @@ export interface ProjectLine {
   mhqt_remarks?: string
   /** Why the estimator should check this line ('' when nothing to check; migration 024). */
   review_flag?: string
+  /** Manufacturer chosen in the grid (migration 029); a line with a part shows the part's supplier. */
+  supplier_id?: string | null
   created_at: string
   updated_at: string
 }

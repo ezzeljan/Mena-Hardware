@@ -9,13 +9,13 @@ describe('groupNotes', () => {
         'LOCK PREP 25: added L2 (vestibule lock)',
         'Hinge: LO (Lift Off): MMHINGE → MMHINGELIFTOFF',
         'LOCK PREP 25: added K1A (cylinder)',
-        'LOCK PREP 15 means non-lockable, but the Lock column says YES — check the lock',
+        'LOCK PREP 15 means non-lockable, but the Builder Schedule says YES',
         'Closer 1 → 2 (priced in the quotation)',
       ]),
     ).toEqual([
       { cause: 'LOCK PREP 25 (lockable)', items: ['removed B0435SSS', 'added L2 (vestibule lock)', 'added K1A (cylinder)'] },
       { cause: 'Hinge', items: ['LO (Lift Off): MMHINGE → MMHINGELIFTOFF'] },
-      { cause: 'LOCK PREP 15 (non-lockable)', items: ['means non-lockable, but the Lock column says YES — check the lock'] },
+      { cause: 'LOCK PREP 15 (non-lockable)', items: ['means non-lockable, but the Builder Schedule says YES'] },
       // No short lead-in: listed last, without a cause.
       { cause: '', items: ['Closer 1 → 2 (priced in the quotation)'] },
     ])

@@ -446,14 +446,16 @@ async function mockSupabase(page: Page, role: Role, seed: Partial<MockState> = {
     )
   })
 
-  await page.route('**/rest/v1/quotation_uploads**', (route) =>
-    route.request().method() === 'GET'
-      ? json(route, state.uploads ?? [])
-      : json(route, { id: UPLOAD_ID }, 201),
-  )
-  await page.route('**/rest/v1/quotation_doors**', (route) =>
-    route.request().method() === 'GET' ? json(route, state.quotationDoors ?? []) : json(route, [], 201),
-  )
+  await page.route('**/rest/v1/quotation_uploads**', (route) => {
+    if (route.request().method() !== 'GET') return json(route, { id: UPLOAD_ID }, 201)
+    const ids = idsFilter(decodeURIComponent(route.request().url()), 'id')
+    return json(route, (state.uploads ?? []).filter((u) => !ids || ids.includes(String(u.id))))
+  })
+  await page.route('**/rest/v1/quotation_doors**', (route) => {
+    if (route.request().method() !== 'GET') return json(route, [], 201)
+    const ids = idsFilter(decodeURIComponent(route.request().url()), 'upload_id')
+    return json(route, (state.quotationDoors ?? []).filter((d) => !ids || ids.includes(String(d.upload_id))))
+  })
 
   // Mirrors write_quotation_content (migration 028): each group's quote_info.
   await page.route('**/rest/v1/quotation_group_info**', (route) =>
@@ -491,7 +493,9 @@ async function mockSupabase(page: Page, role: Role, seed: Partial<MockState> = {
   await page.route('**/rest/v1/project_lines**', async (route) => {
     const method = route.request().method()
     if (method === 'POST') {
-      const rows = route.request().postDataJSON() as Row[]
+      // One row (the grid's Add) or several.
+      const body = route.request().postDataJSON() as Row | Row[]
+      const rows = Array.isArray(body) ? body : [body]
       const start = state.lines.length
       const added = rows.map((r, idx) => ({
         id: `pline-${start + idx + 1}`,
@@ -500,7 +504,7 @@ async function mockSupabase(page: Page, role: Role, seed: Partial<MockState> = {
         updated_at: TS,
       }))
       state.lines.push(...added)
-      return json(route, added, 201)
+      return json(route, wantsSingle(route) ? { origin: 'added', mhqt_remarks: '', review_flag: '', ...added[0] } : added, 201)
     }
     return json(route, state.lines)
   })
@@ -677,6 +681,9 @@ async function mockSupabase(page: Page, role: Role, seed: Partial<MockState> = {
     })
     return json(route, v)
   })
+
+  // No equivalent part unless a test says otherwise.
+  await page.route('**/rest/v1/rpc/supplier_equivalent_part', (route) => json(route, null))
 
   await page.route('**/rest/v1/rpc/save_project_lines', async (route) => {
     const body = route.request().postDataJSON() as { p_lines: Row[] }
@@ -1309,6 +1316,41 @@ const COMMENT_SEED = (status: string) => ({
   ],
 })
 
+test('Hardware: Versions & Diff and Uploads open as right drawers like Comments, one at a time, with the grid still usable', async ({ page }) => {
+  await mockSupabase(page, 'estimator', COMMENT_SEED('draft'))
+  await signIn(page, 'estimator')
+  await page.goto(`/projects/${PROJECT_ID}/hardware`)
+  await expect(page.getByText('LOBBY')).toBeVisible()
+
+  const versions = page.getByTestId('versions-drawer')
+  const uploads = page.getByTestId('uploads-drawer')
+  const comments = page.getByTestId('comments-drawer')
+  await page.getByRole('button', { name: /Versions & Diff/ }).click()
+  await expect(versions).toBeVisible()
+  await expect(versions).toContainText('v1')
+  // Docked on the right, not a centred modal.
+  // (Once it has slid in.)
+  const viewport = page.viewportSize()!
+  await expect.poll(async () => {
+    const box = (await versions.boundingBox())!
+    return [Math.round(box.x + box.width), Math.round(box.y)]
+  }).toEqual([viewport.width, 0])
+  // Not modal: the grid behind still takes clicks, and Escape there doesn't close the drawer.
+  await page.getByRole('row').filter({ hasText: 'MMHINGE' }).locator('td').nth(9).locator('div[tabindex]').click()
+  await page.keyboard.press('Escape')
+  await expect(versions).toBeVisible()
+
+  await versions.getByRole('button', { name: 'Close' }).click()
+  await expect(versions).toHaveCount(0)
+
+  await page.getByRole('button', { name: /^Uploads/ }).click()
+  await expect(uploads).toBeVisible()
+  await expect(uploads).toContainText('Quotation Uploads')
+  await uploads.getByRole('button', { name: 'Close' }).click()
+  await expect(uploads).toHaveCount(0)
+  await expect(comments).toHaveCount(0)
+})
+
 test('Hardware: the PM comments in the drawer (no PM REMARKS column)', async ({ page }) => {
   const state = await mockSupabase(page, 'pm', COMMENT_SEED('submitted'))
   await signIn(page, 'pm')
@@ -1732,6 +1774,121 @@ test('Import page: merge door groups before saving, and unmerge', async ({ page 
   await expect(page.getByLabel('Select Fire Egress - Basement to merge')).toBeVisible()
 })
 
+test("Hardware grid: MANUFACTURER is a dropdown of every supplier; changing it swaps to that supplier's part or flags the line", async ({ page }) => {
+  const state = await mockSupabase(page, 'estimator', COMMENT_SEED('draft'))
+  await signIn(page, 'estimator')
+  await page.goto(`/projects/${PROJECT_ID}/hardware`)
+  const row = page.getByRole('row').filter({ has: page.getByTestId('manufacturer-select') }).first()
+  const maker = row.getByTestId('manufacturer-select')
+  await expect(maker).toHaveValue(SUPPLIER_ID) // MMHINGE is an MM part
+  await expect(maker.locator('option')).toHaveText(['—', 'MM', 'NOVAS'])
+
+  // NOVAS has no equivalent of the MM hinge: the text stays, the part and price go, and the line is flagged.
+  await maker.selectOption({ label: 'NOVAS' })
+  await expect(maker).toHaveValue(SUPPLIER2_ID)
+  await expect(row).toContainText('MMHINGE')
+  await expect(row).toHaveAttribute('data-flagged', 'true')
+  await expect
+    .poll(() => state.lines.find((l) => l.id === 'pline-c-1'))
+    .toMatchObject({ supplier_id: SUPPLIER2_ID, part_id: null, unit_price: null, review_flag: 'No NOVAS part found for MMHINGE — pick one' })
+
+  // Its SKU search now lists NOVAS parts only; picking one prices the line.
+  await row.locator('td').nth(7).locator('div[tabindex]').dblclick()
+  await page.getByLabel('Part number').fill('HINGE')
+  const options = page.getByRole('listbox', { name: 'Part suggestions' }).getByRole('option')
+  await expect(options).toHaveCount(1)
+  await expect(options).toContainText('NV-HINGE')
+  await options.first().click()
+  await expect(row).toContainText('NV-HINGE')
+  // Picking a part settles the 'pick one' flag.
+  await expect.poll(() => state.lines.find((l) => l.id === 'pline-c-1')).toMatchObject({ sku: 'NV-HINGE', unit_price: 6, supplier_id: SUPPLIER2_ID, review_flag: '' })
+  await expect(row).not.toHaveAttribute('data-flagged', 'true')
+
+  // Back to MM, which has an equivalent: the line swaps to it.
+  await page.route('**/rest/v1/rpc/supplier_equivalent_part', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify('55555555-5555-5555-5555-555555555551') }),
+  )
+  await maker.selectOption({ label: 'MM' })
+  await expect(row).toContainText('MMHINGE')
+  await expect.poll(() => state.lines.find((l) => l.id === 'pline-c-1')).toMatchObject({ sku: 'MMHINGE', unit_price: 4, supplier_id: SUPPLIER_ID })
+
+  // A new row has no manufacturer, and its search lists every supplier (each part's supplier shown).
+  await page.getByRole('row').filter({ hasText: 'LOBBY' }).getByRole('button', { name: 'Add' }).click()
+  await page.getByLabel('Part number').fill('HINGE')
+  await expect(options).toHaveCount(2)
+  await expect(page.getByTestId('part-suggestions')).toContainText('NOVAS')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  const added = page.getByRole('row').filter({ hasText: 'New hardware item' })
+  await expect(added.getByTestId('manufacturer-select')).toHaveValue('')
+  // Choosing one for it (no part yet) just sets it.
+  await added.getByTestId('manufacturer-select').selectOption({ label: 'NOVAS' })
+  await expect.poll(() => state.lines.find((l) => l.description === 'New hardware item')?.supplier_id).toBe(SUPPLIER2_ID)
+})
+
+test('Hardware grid: an added row picks no part by itself; retyping a SKU drops the old part (supplier, legend)', async ({ page }) => {
+  const state = await mockSupabase(page, 'estimator', COMMENT_SEED('draft'))
+  await signIn(page, 'estimator')
+  await page.goto(`/projects/${PROJECT_ID}/hardware`)
+  await expect(page.getByText('LOBBY')).toBeVisible()
+
+  // Add a row: its SKU box opens empty; Enter there keeps it empty (no part picked).
+  await page.getByRole('row').filter({ hasText: 'LOBBY' }).getByRole('button', { name: 'Add' }).click()
+  const sku = page.getByLabel('Part number')
+  await expect(sku).toBeFocused()
+  await expect(page.getByRole('listbox', { name: 'Part suggestions' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  const added = page.getByRole('row').filter({ hasText: 'New hardware item' })
+  await expect(added).toBeVisible()
+  await expect(added.getByTestId('manufacturer-select')).toHaveValue('') // MANUFACTURER
+  expect(state.lines.find((l) => l.description === 'New hardware item')?.part_id ?? null).toBeNull()
+
+  // The hinge row: retype its SKU to one not in the library -> no supplier or legend any more.
+  const hinge = page.getByRole('row').filter({ hasText: 'HINGES 100X100 4BB BLACK' })
+  await expect(hinge.getByTestId('manufacturer-select')).toHaveValue(SUPPLIER_ID)
+  await hinge.locator('td').nth(7).locator('div[tabindex]').dblclick()
+  await page.getByLabel('Part number').fill('CUSTOM-1')
+  await page.keyboard.press('Tab')
+  await expect(hinge.locator('td').nth(7)).toContainText('CUSTOM-1')
+  await expect(hinge.getByTestId('manufacturer-select')).toHaveValue('')
+  await expect(hinge.locator('td').nth(5)).toHaveText('')
+})
+
+test('Hardware grid: typing in DESCRIPTION searches the parts library; picking one fills the SKU and price', async ({ page }) => {
+  const state = await mockSupabase(page, 'estimator', COMMENT_SEED('draft'))
+  await signIn(page, 'estimator')
+  await page.goto(`/projects/${PROJECT_ID}/hardware`)
+  const hingeRow = page.getByRole('row').filter({ hasText: 'MMHINGE' })
+  await expect(hingeRow).toBeVisible()
+
+  // Words in any order, matched against the description.
+  await hingeRow.locator('td').nth(8).locator('div[tabindex]').dblclick()
+  const desc = page.getByLabel('Description')
+  await desc.fill('closer sliding')
+  const options = page.getByRole('listbox', { name: 'Part suggestions' }).getByRole('option')
+  await expect(options).toHaveCount(1)
+  await expect(options).toContainText('505BC+SLC')
+  await expect(options).toContainText('SLIDING ARM DOOR CLOSER')
+  // Wide enough to read (not the cell's width).
+  const box = await page.getByTestId('part-suggestions').boundingBox()
+  expect(box!.width).toBeGreaterThanOrEqual(440)
+  await options.first().click()
+
+  // The hinge line became the closer: SKU, description and price (none) from the library.
+  const closerRow = page.getByRole('row').filter({ hasText: 'SLIDING ARM DOOR CLOSER' }).filter({ hasText: '505BC+SLC' })
+  await expect(closerRow).toHaveCount(1)
+  await expect(page.getByRole('row').filter({ hasText: 'MMHINGE' })).toHaveCount(0)
+  await expect
+    .poll(() => state.lines.find((l) => l.sku === '505BC+SLC'))
+    .toMatchObject({ description: 'SLIDING ARM DOOR CLOSER', unit_price: null, part_id: '55555555-5555-5555-5555-555555555552' })
+
+  // Free text: Enter keeps what was typed (nothing is picked until an arrow key or a click).
+  await closerRow.locator('td').nth(8).locator('div[tabindex]').dblclick()
+  await page.getByLabel('Description').fill('Closer, painted to match')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('row').filter({ hasText: 'Closer, painted to match' })).toBeVisible()
+})
+
 test('Supplier sheets: add a sheet, flag other-supplier parts, rename, export both', async ({ page }) => {
   const state = await mockSupabase(page, 'estimator', COMMENT_SEED('draft'))
   await signIn(page, 'estimator')
@@ -1762,14 +1919,14 @@ test('Supplier sheets: add a sheet, flag other-supplier parts, rename, export bo
 
   // Part suggestions: NOVAS parts only, unless other suppliers are allowed.
   await hingeRow.locator('td').nth(7).locator('div[tabindex]').dblclick()
-  await page.getByPlaceholder('SKU...').fill('HINGE')
+  await page.getByLabel('Part number').fill('HINGE')
   await expect(page.getByRole('listbox', { name: 'Part suggestions' }).getByRole('option')).toHaveCount(1)
   await expect(page.getByRole('listbox', { name: 'Part suggestions' }).getByRole('option')).toContainText('NV-HINGE')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await page.getByTestId('other-suppliers-toggle').check()
   await hingeRow.locator('td').nth(7).locator('div[tabindex]').dblclick()
-  await page.getByPlaceholder('SKU...').fill('HINGE')
+  await page.getByLabel('Part number').fill('HINGE')
   await expect(page.getByRole('listbox', { name: 'Part suggestions' }).getByRole('option')).toHaveCount(2)
   // Swap to the NOVAS hinge: the flag goes away.
   await page.getByRole('option', { name: /NV-HINGE/ }).click()
@@ -1847,8 +2004,11 @@ test('PM comments on one supplier sheet', async ({ page }) => {
   await expect(page.getByRole('tab', { name: /^NOVAS\s*1$/ })).toBeVisible()
 })
 
-test('Project overview: the PM sees each upload compared with the one before (added, removed, variation)', async ({ page }) => {
+test("Quotation uploads are per quote: each quote's page shows only its own uploads, each compared with the one before", async ({ page }) => {
   const UPLOAD2_ID = 'cccccccc-cccc-cccc-cccc-ccccccccccc2'
+  const UPLOAD3_ID = 'cccccccc-cccc-cccc-cccc-ccccccccccc3'
+  const QUOTE2_ID = 'dddddddd-dddd-dddd-dddd-ddddddddddd2'
+  const Q2_VERSION_ID = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee2'
   const d = (upload: string, ref: string, room: string, size: string, row: number) => ({
     id: `${upload}-${row}`, upload_id: upload, door_ref: ref, room_name: room, classification: 'NON RATED',
     leaf: 'SINGLE', door_size: size, qty: 1, source_row: row, created_at: TS,
@@ -1865,8 +2025,18 @@ test('Project overview: the PM sees each upload compared with the one before (ad
         id: VERSION2_ID, project_id: PROJECT_ID, quote_id: QUOTE_ID, version_no: 2, status: 'submitted',
         upload_id: UPLOAD2_ID, markup_pct: 15, created_by: ESTIMATOR_ID, submitted_at: TS, created_at: TS, updated_at: TS,
       },
+      // Another builder's quote, with its own upload.
+      {
+        id: Q2_VERSION_ID, project_id: PROJECT_ID, quote_id: QUOTE2_ID, version_no: 1, status: 'submitted',
+        upload_id: UPLOAD3_ID, markup_pct: 15, created_by: ESTIMATOR_ID, submitted_at: TS, created_at: TS, updated_at: TS,
+      },
+    ],
+    quotes: [
+      { id: QUOTE_ID, project_id: PROJECT_ID, builder_name: 'Bolt', created_by: PM_ID, created_at: TS, updated_at: TS },
+      { id: QUOTE2_ID, project_id: PROJECT_ID, builder_name: 'Rohrig', created_by: PM_ID, created_at: '2026-11-18T02:00:00Z', updated_at: TS },
     ],
     uploads: [
+      { id: UPLOAD3_ID, original_filename: 'Rohrig v1.xlsx', uploaded_by: ESTIMATOR_ID, created_at: TS, parse_report: {} },
       { id: UPLOAD_ID, original_filename: 'Bolt v1.xlsx', uploaded_by: ESTIMATOR_ID, created_at: TS, parse_report: {} },
       {
         id: UPLOAD2_ID, original_filename: 'Bolt v2.xlsx', uploaded_by: ESTIMATOR_ID, created_at: TS,
@@ -1878,12 +2048,30 @@ test('Project overview: the PM sees each upload compared with the one before (ad
       d(UPLOAD_ID, 'L1 · A2 · D-02', 'Store', '2040x820', 11),
       d(UPLOAD2_ID, 'L1 · A1 · D-01', 'Bedroom', '2040x820', 10),
       d(UPLOAD2_ID, 'L2 · A9 · D-09', 'Study', '2040x770', 12),
+      d(UPLOAD3_ID, 'L1 · A1 · D-01', 'Bedroom', '2040x820', 10),
     ],
   })
   await signIn(page, 'pm')
-  await page.goto(`/projects/${PROJECT_ID}`)
 
-  const panel = page.getByTestId('quotation-uploads')
+  // The project page lists no uploads (neither project-wide nor in the quote cards).
+  await page.goto(`/projects/${PROJECT_ID}`)
+  await expect(page.getByTestId('hardware-quote-row')).toHaveCount(2)
+  await expect(page.getByTestId('quotation-uploads')).toHaveCount(0)
+
+  // Rohrig's page: its one upload.
+  await page.goto(`/projects/${PROJECT_ID}/hardware?quote=${QUOTE2_ID}`)
+  await page.getByRole('button', { name: 'Uploads (1)' }).click()
+  const rohrig = page.getByRole('dialog', { name: 'Quotation Uploads — Rohrig' })
+  await expect(rohrig.getByTestId('quotation-upload')).toHaveCount(1)
+  await expect(rohrig).toContainText('First upload.')
+  await expect(rohrig).not.toContainText('Bolt')
+
+  // Bolt's page: its two, the newer compared with the older.
+  await page.goto(`/projects/${PROJECT_ID}/hardware?quote=${QUOTE_ID}`)
+  await page.getByRole('button', { name: 'Uploads (2)' }).click()
+  const panel = page.getByRole('dialog', { name: 'Quotation Uploads — Bolt' })
+  await expect(panel.getByTestId('quotation-upload')).toHaveCount(2)
+  await expect(panel).not.toContainText('Rohrig')
   await expect(panel).toContainText('Bolt v2.xlsx')
   await expect(panel).toContainText('1 added in variation')
   await expect(panel).toContainText('First upload.')
@@ -2263,4 +2451,129 @@ test("Hardware grid: the room name opens the door group's quotation details, fla
   await expect(popover).toBeVisible()
   await page.mouse.click(5, 5)
   await expect(popover).toHaveCount(0)
+})
+
+test('Hardware grid: individual doors view; a change to one door goes to the group, its own group, or a matching group', async ({ page }) => {
+  const seed = COMMENT_SEED('draft')
+  seed.doorGroups = [
+    { ...seed.doorGroups[0], door_qty: 3 },
+    { ...seed.doorGroups[0], id: 'group-c-2', position: 2, group_key: 'C2', door_tag: 'DR-002', room_name: 'STORE', door_qty: 1 },
+  ]
+  seed.lines = [
+    { ...seed.lines[0] },
+    { ...seed.lines[0], id: 'pline-c-2', position: 2, sku: 'DS-1', description: 'DOOR STOP' },
+    { ...seed.lines[0], id: 'pline-c-3', group_id: 'group-c-2' },
+  ]
+  const state = await mockSupabase(page, 'estimator', seed)
+  // Mirrors split_door (migration 030), enough for the grid.
+  const calls: Array<{ p_group: string; p_part: number; p_lines: Array<Record<string, unknown>>; p_target: string | null }> = []
+  await page.route('**/rest/v1/rpc/split_door', async (route) => {
+    const b = route.request().postDataJSON() as (typeof calls)[number]
+    calls.push(b)
+    const from = state.doorGroups.find((g) => g.id === b.p_group)!
+    from.door_qty = Number(from.door_qty) - 1
+    if (b.p_target) {
+      const to = state.doorGroups.find((g) => g.id === b.p_target)!
+      to.merged_from = [
+        { group_key: to.group_key, room_name: to.room_name, door_qty: to.door_qty, door_tag: to.door_tag },
+        { group_key: from.group_key, room_name: from.room_name, door_qty: 1, door_tag: from.door_tag },
+      ]
+      to.door_qty = Number(to.door_qty) + 1
+      to.room_name = `${to.room_name}, ${from.room_name}`
+      return json(route, b.p_target)
+    }
+    const id = `split-${calls.length}`
+    state.doorGroups.push({ ...from, id, group_key: `${from.group_key}~1`, door_qty: 1, position: Number(from.position) + 0.5, merged_from: [] })
+    state.lines.push(...b.p_lines.map((l, i) => ({ ...l, id: `${id}-line-${i}`, group_id: id, created_at: TS, updated_at: TS })))
+    state.doorGroups.sort((a, c) => Number(a.position) - Number(c.position))
+    return json(route, id)
+  })
+
+  await signIn(page, 'estimator')
+  await page.goto(`/projects/${PROJECT_ID}/hardware`)
+  await expect(page.getByText('MMHINGE').first()).toBeVisible()
+
+  // Individual doors: one block per door, door qty 1, labelled by room only.
+  await page.getByTestId('grid-view-doors').click()
+  await expect(page.getByTestId('grid-view-doors')).toHaveText('Individual doors (4)')
+  const doors = page.getByTestId('door-block')
+  await expect(doors).toHaveCount(4)
+  await expect(doors.nth(1)).toContainText('LOBBY')
+  await expect(doors.nth(1).getByTestId('door-of-group')).toHaveText('door 2 of 3')
+  await expect(doors.nth(3).getByTestId('door-of-group')).toHaveCount(0) // STORE: its only door
+  await expect(page.getByText('DS-1')).toHaveCount(3)
+  await expect(page.getByTestId('grid-overall-door-qty')).toHaveText('4') // totals don't change
+  // No merge ticks in this view.
+  await expect(page.getByLabel('Select LOBBY to merge')).toHaveCount(0)
+
+  // Remove the door stop from one LOBBY door: it now matches STORE.
+  await doors.nth(1).locator('tr', { hasText: 'DS-1' }).getByRole('button', { name: 'Delete line' }).click()
+  const dialog = page.getByTestId('door-edit-dialog')
+  await expect(dialog).toContainText('Change LOBBY — door 2 of 3')
+  await expect(dialog).toContainText('Remove DS-1')
+  await expect(dialog.getByRole('radio', { name: /Every door in the group \(3 doors\)/ })).toBeChecked()
+  await dialog.getByRole('radio', { name: /Move this door to STORE/ }).check()
+  await dialog.getByTestId('door-edit-confirm').click()
+  await expect(dialog).toBeHidden()
+  expect(calls[0]).toMatchObject({ p_group: 'group-c-1', p_part: 0, p_target: 'group-c-2' })
+  expect(calls[0].p_lines.map((l) => l.sku)).toEqual(['MMHINGE'])
+  await expect(page.getByText('DS-1')).toHaveCount(2)
+  await expect(page.getByText('door 2 of 2').first()).toBeVisible()
+
+  // Change the hinge qty on one door: its own group.
+  await doors.nth(0).locator('tr', { hasText: 'MMHINGE' }).locator('td').nth(9).locator('div').dblclick()
+  await page.keyboard.press('Control+A')
+  await page.keyboard.type('4')
+  await page.keyboard.press('Enter')
+  await expect(dialog).toContainText('Change LOBBY — door 1 of 2')
+  // No group has a 4-hinge door with a door stop.
+  await expect(dialog.getByRole('radio', { name: /Move this door to a matching group/ })).toBeDisabled()
+  await dialog.getByRole('radio', { name: /Just this door/ }).check()
+  await dialog.getByTestId('door-edit-confirm').click()
+  await expect(dialog).toBeHidden()
+  expect(calls[1]).toMatchObject({ p_group: 'group-c-1', p_part: 0, p_target: null })
+  expect(calls[1].p_lines.map((l) => [l.sku, l.qty_per_door])).toEqual([['MMHINGE', 4], ['DS-1', 3]])
+  await expect(doors).toHaveCount(4)
+
+  // Back to door groups: LOBBY, its split door, and STORE.
+  await page.getByTestId('grid-view-groups').click()
+  await expect(page.getByTestId('group-block')).toHaveCount(3)
+  await page.getByTestId('grid-view-doors').click()
+
+  // Export starts on "By individual door" in this view.
+  await page.getByRole('button', { name: 'Export Excel' }).click()
+  await expect(page.getByRole('radio', { name: 'By individual door' })).toBeChecked()
+})
+
+test('Hardware grid: zoom in and out like Excel (buttons, Ctrl + wheel, Ctrl + 0), remembered', async ({ page }) => {
+  await mockSupabase(page, 'estimator', COMMENT_SEED('draft'))
+  await signIn(page, 'estimator')
+  await page.goto(`/projects/${PROJECT_ID}/hardware`)
+  const table = page.getByTestId('hardware-grid-table')
+  const level = page.getByTestId('grid-zoom-level')
+  await expect(level).toHaveText('100%')
+  const width = async () => (await table.boundingBox())!.width
+  const at100 = await width()
+
+  await page.getByTestId('grid-zoom-in').click()
+  await page.getByTestId('grid-zoom-in').click()
+  await expect(level).toHaveText('120%')
+  expect(await width()).toBeGreaterThan(at100 * 1.15)
+
+  // Ctrl + wheel over the grid zooms the grid, not the page.
+  await table.hover()
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, 100)
+  await page.keyboard.up('Control')
+  await expect(level).toHaveText('110%')
+
+  // Remembered after a reload; Ctrl + 0 resets.
+  await page.reload()
+  await expect(level).toHaveText('110%')
+  await table.hover()
+  await page.keyboard.press('Control+0')
+  await expect(level).toHaveText('100%')
+  await page.getByTestId('grid-zoom-out').click()
+  await expect(level).toHaveText('90%')
+  expect(await width()).toBeLessThan(at100 * 0.95)
 })

@@ -169,7 +169,7 @@ export function applyLockRules<L extends ActivityLine>(
   if (!sure) {
     flag = `${label}: meaning not confirmed yet — ${need === 'lockable' ? 'lockable (Lock column)' : 'non-lockable (Latch column)'}; check the lock`
   } else if (need === 'nonlockable' && hasLockColumn(door.hardware)) {
-    flag = `${label} means non-lockable, but the Lock column says ${tokens(door.hardware).find((t) => t === 'Lock' || t.startsWith('Lock: '))?.replace(/^Lock(: )?/, '') || 'YES'} — check the lock`
+    flag = `${label} means non-lockable, but the Builder Schedule says ${tokens(door.hardware).find((t) => t === 'Lock' || t.startsWith('Lock: '))?.replace(/^Lock(: )?/, '') || 'YES'}`
   }
   if (flag) {
     out = out.map((l) => (kind(l) ? { ...l, review_flag: flag } : l))

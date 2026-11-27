@@ -42,7 +42,9 @@ interface ExportExcelDialogProps {
   error: string | null
   /** The version's supplier sheets; with more than one, the user picks which to export. */
   sheets?: { id: string; name: string }[]
-  onExport: (values: { scheduleNo: string; sheetTitle: string; sheetIds: string[] }) => void
+  /** Start on "By individual door" (the grid shows doors). */
+  defaultByDoor?: boolean
+  onExport: (values: { scheduleNo: string; sheetTitle: string; sheetIds: string[]; byDoor: boolean }) => void
 }
 
 /**
@@ -59,8 +61,10 @@ export function ExportExcelDialog({
   busy,
   error,
   sheets = [],
+  defaultByDoor = false,
   onExport,
 }: ExportExcelDialogProps) {
+  const [byDoor, setByDoor] = useState(defaultByDoor)
   const [scheduleDate, setScheduleDate] = useState<Date | undefined>(undefined)
   const [sheetTitle, setSheetTitle] = useState(DEFAULT_EXPORT_TITLE)
   const [touched, setTouched] = useState(false)
@@ -73,7 +77,8 @@ export function ExportExcelDialog({
     setSheetTitle(readStored(TITLE_KEY) || DEFAULT_EXPORT_TITLE)
     setTouched(false)
     setChosen(new Set(sheetKey ? sheetKey.split(',') : []))
-  }, [open, projectId, sheetKey])
+    setByDoor(defaultByDoor)
+  }, [open, projectId, sheetKey, defaultByDoor])
 
   const scheduleNo = formatScheduleDate(scheduleDate)
   const missing = scheduleNo === ''
@@ -91,6 +96,7 @@ export function ExportExcelDialog({
       sheetTitle: sheetTitle.trim() || DEFAULT_EXPORT_TITLE,
       // In tab order.
       sheetIds: chooseSheets ? sheets.filter((s) => chosen.has(s.id)).map((s) => s.id) : sheets.map((s) => s.id),
+      byDoor,
     })
   }
 
@@ -134,6 +140,35 @@ export function ExportExcelDialog({
               onChange={(e) => setSheetTitle(e.target.value)}
             />
           </div>
+
+          <fieldset className="space-y-1.5">
+            <legend className="text-sm font-medium text-neutral-950">Hardware</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { value: false, title: 'By door group', detail: 'One block per group, with its door qty' },
+                { value: true, title: 'By individual door', detail: 'One block per door, door qty 1' },
+              ].map((o) => (
+                <label
+                  key={o.title}
+                  className={`cursor-pointer rounded-md border px-3 py-2 text-sm ${
+                    byDoor === o.value ? 'border-neutral-950 bg-neutral-50' : 'border-neutral-200 hover:bg-neutral-50'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 font-medium text-neutral-950">
+                    <input
+                      type="radio"
+                      name="export-by"
+                      className="accent-neutral-950"
+                      checked={byDoor === o.value}
+                      onChange={() => setByDoor(o.value)}
+                    />
+                    {o.title}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-neutral-600">{o.detail}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           {chooseSheets && (
             <fieldset className="space-y-1.5">

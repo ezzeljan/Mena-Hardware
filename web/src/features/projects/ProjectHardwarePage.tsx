@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, GitBranch, Lock, MessageSquare, Trophy, Upload } from 'lucide-react'
+import { ArrowLeft, FileSpreadsheet, GitBranch, Lock, MessageSquare, Trophy, Upload } from 'lucide-react'
 import { projectDisplayName } from '@/lib/projectName'
 import { PageHeaderSkeleton, GridSkeleton } from '@/components/ui/skeleton'
 import { ProjectGridPanel } from '@/features/projects/ProjectGridPanel'
@@ -18,6 +18,8 @@ import {
   type CommentFilter,
 } from '@/features/projects/VersionCommentsDrawer'
 import { Button } from '@/components/ui/button'
+import { SideDrawer } from '@/components/ui/side-drawer'
+import { QuoteUploadHistory } from '@/features/projects/QuoteUploads'
 
 /**
  * One builder quote of a project: the Excel-like grid with a tab per supplier
@@ -34,6 +36,7 @@ export function ProjectHardwarePage() {
   const [exportSlot, setExportSlot] = useState<HTMLSpanElement | null>(null)
 
   const [versionsOpen, setVersionsOpen] = useState(false)
+  const [uploadsOpen, setUploadsOpen] = useState(false)
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
     searchParams.get('version'),
   )
@@ -90,6 +93,8 @@ export function ProjectHardwarePage() {
   )
 
   const versions = useMemo(() => activeQuote?.versions ?? [], [activeQuote])
+  // Its uploads (the history loads only when the Uploads dialog opens).
+  const uploadCount = useMemo(() => new Set(versions.map((v) => v.upload_id).filter(Boolean)).size, [versions])
   const draftVersion = activeQuote?.draftVersion ?? null
   const activeVersion =
     versions.find((v) => v.id === selectedVersionId) ?? draftVersion ?? versions[0] ?? null
@@ -112,7 +117,7 @@ export function ProjectHardwarePage() {
     () => (commentsQuery.data ?? []).filter((c) => !c.sheet_id || c.sheet_id === currentSheet?.id),
     [commentsQuery.data, currentSheet?.id],
   )
-  const commentCounts = commentCountsByGroup(sheetComments)
+  const commentCounts = useMemo(() => commentCountsByGroup(sheetComments), [sheetComments])
   const commentCountsBySheet = useMemo(() => {
     const map = new Map<string, number>()
     for (const c of commentsQuery.data ?? []) {
@@ -121,6 +126,40 @@ export function ProjectHardwarePage() {
     return map
   }, [commentsQuery.data])
   const commentTotal = commentsQuery.data?.length ?? 0
+  // The drawers on the right (comments, versions, uploads): one open at a time.
+  const showDrawer = useCallback((which: 'comments' | 'versions' | 'uploads' | null) => {
+    setCommentsOpen(which === 'comments')
+    setVersionsOpen(which === 'versions')
+    setUploadsOpen(which === 'uploads')
+  }, [])
+  // Stable, so opening a drawer doesn't re-render the whole grid (it's memoized).
+  const openGroupComments = useCallback(
+    (groupId: CommentFilter) => {
+      setCommentFilter(groupId)
+      showDrawer('comments')
+    },
+    [showDrawer],
+  )
+  const canEditActiveQuote = canEditContent && !(activeQuote?.locked ?? false)
+  const sheetTabs = useMemo(
+    () =>
+      activeVersion && sheets.length > 0 ? (
+        <SheetTabs
+          versionId={activeVersion.id}
+          sheets={sheets}
+          activeSheetId={currentSheet?.id ?? null}
+          onSelect={(sheetId) => {
+            const s = sheets.find((x) => x.id === sheetId)
+            setActiveSheet({ id: sheetId, supplierId: s?.supplier_id ?? '' })
+          }}
+          editable={canEditActiveQuote && activeVersion.status === 'draft'}
+          commentCounts={commentCountsBySheet}
+          savePendingEdits={savePendingEdits}
+        />
+      ) : null,
+    [activeVersion, sheets, currentSheet?.id, canEditActiveQuote, commentCountsBySheet, savePendingEdits],
+  )
+
   // Same query as the grid's, so this shares its cache.
   const groupsQuery = useQuery({
     queryKey: ['door_groups', activeVersion?.id],
@@ -195,10 +234,7 @@ export function ProjectHardwarePage() {
     reimportBase !== null &&
     (reimportBase.status === 'draft' || canReviseFrom(reimportBase.status))
 
-  const openComments = (filter: CommentFilter = 'all') => {
-    setCommentFilter(filter)
-    setCommentsOpen(true)
-  }
+  const openComments = (filter: CommentFilter = 'all') => openGroupComments(filter)
 
   const selectQuote = (quoteId: string) => {
     setSelectedVersionId(null)
@@ -280,14 +316,28 @@ export function ProjectHardwarePage() {
               </option>
             ))}
           </select>
-          <Button variant="outline" size="sm" onClick={() => setVersionsOpen(true)}>
+          <Button
+            variant={versionsOpen ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => showDrawer(versionsOpen ? null : 'versions')}
+            aria-pressed={versionsOpen}
+          >
             <GitBranch className="h-3.5 w-3.5" />
             <span>Versions &amp; Diff ({versions.length})</span>
           </Button>
           <Button
+            variant={uploadsOpen ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => showDrawer(uploadsOpen ? null : 'uploads')}
+            aria-pressed={uploadsOpen}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Uploads ({uploadCount})</span>
+          </Button>
+          <Button
             variant={commentsOpen ? 'default' : 'outline'}
             size="sm"
-            onClick={() => (commentsOpen ? setCommentsOpen(false) : openComments())}
+            onClick={() => (commentsOpen ? showDrawer(null) : openComments())}
             aria-pressed={commentsOpen}
           >
             <MessageSquare className="h-3.5 w-3.5" />
@@ -337,27 +387,12 @@ export function ProjectHardwarePage() {
           sheetsLoading={sheetsQuery.isLoading}
           canEdit={canEditQuote}
           commentCounts={commentCounts}
-          onOpenComments={(groupId) => openComments(groupId)}
+          onOpenComments={openGroupComments}
           highlightGroupId={highlightGroupId}
           onRegisterSavePending={registerSavePending}
           exportSlot={exportSlot}
           // The sheet tabs sit in the grid's bar pinned to the bottom of the screen.
-          footer={
-            activeVersion && sheets.length > 0 ? (
-              <SheetTabs
-                versionId={activeVersion.id}
-                sheets={sheets}
-                activeSheetId={currentSheet?.id ?? null}
-                onSelect={(sheetId) => {
-                  const s = sheets.find((x) => x.id === sheetId)
-                  setActiveSheet({ id: sheetId, supplierId: s?.supplier_id ?? '' })
-                }}
-                editable={canEditQuote && activeVersion.status === 'draft'}
-                commentCounts={commentCountsBySheet}
-                savePendingEdits={savePendingEdits}
-              />
-            ) : null
-          }
+          footer={sheetTabs}
         />
       </div>
 
@@ -373,6 +408,19 @@ export function ProjectHardwarePage() {
         canComment={canReview}
         onShowGroup={(groupId) => setHighlightGroupId(groupId)}
       />
+
+      {/* This quote's quotation uploads, each compared with the one before. */}
+      <SideDrawer
+        open={uploadsOpen}
+        onOpenChange={setUploadsOpen}
+        icon={<FileSpreadsheet className="h-4 w-4" />}
+        title={`Quotation Uploads — ${activeQuote.builder_name}`}
+        description="Newest first, each compared with the one before it: doors added (green variation rows marked), removed and changed."
+        width="max-w-2xl"
+        testId="uploads-drawer"
+      >
+        {uploadsOpen && <QuoteUploadHistory versions={activeQuote.versions} />}
+      </SideDrawer>
 
       <VersionsDiffDialog
         open={versionsOpen}
