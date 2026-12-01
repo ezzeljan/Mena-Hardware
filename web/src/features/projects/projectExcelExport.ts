@@ -3,6 +3,7 @@ import { loadExcelJS } from '@/lib/loadExcelJS'
 import type { DoorGroup, Part, ProjectLine, ProjectVersion } from '@/types/database'
 import { DELIVERY_PER_DOOR } from '@/features/projects/pricing'
 import { doorsOf } from '@/features/projects/doorView'
+import { DEFAULT_EXPORT_TITLE } from '@/features/projects/exportTitle'
 
 /**
  * Excel export in the layout of Mena's final "NOVAS Template":
@@ -18,8 +19,6 @@ import { doorsOf } from '@/features/projects/doorView'
  * that sheet's lines and totals), named after the sheet.
  */
 
-/** Default sheet title (row 1); editable in the export dialog. */
-export const DEFAULT_EXPORT_TITLE = 'NOVAS HARDWARE - SATIN STAINLESS STEEL'
 
 interface ProjectExportInput {
   /** Used for the file name, e.g. "SV002 — McLaren St". */

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { CalendarDays, Download } from 'lucide-react'
 import MonthAndYearCalendar from '@/components/shadcn-space/calendar/calendar-05'
 import { formatScheduleDate, parseScheduleDate, serializeScheduleDate } from '@/lib/scheduleDate'
-import { DEFAULT_EXPORT_TITLE } from '@/features/projects/projectExcelExport'
+import { DEFAULT_EXPORT_TITLE } from '@/features/projects/exportTitle'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

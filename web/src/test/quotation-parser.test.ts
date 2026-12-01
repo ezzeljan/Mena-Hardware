@@ -7,8 +7,8 @@ import {
   normalizeDoorSize,
   isExcludedValue,
   isWholeDoorExclusionComment,
-  applyRowInclusions,
 } from '@/features/projects/quotationParser';
+import { applyRowInclusions } from '@/features/projects/quotationGrouping';
 
 async function buildSampleWorkbook(
   sheetName: string,

@@ -10,7 +10,8 @@
  * rows, and the merged group's current hardware).
  */
 import { ACTIVITY_LABEL, activitiesToken, type ActivityKey, type DoorActivities } from './doorActivities'
-import { joinValues, type ParsedDoorGroupPreview } from './quotationParser'
+import { joinValues } from './quotationGrouping'
+import type { ParsedDoorGroupPreview } from './quotationParser'
 
 interface HardwareItem {
   /** Shown and compared as written, e.g. "Closer", "Grille: DG", "Prep: Stop ×2". */

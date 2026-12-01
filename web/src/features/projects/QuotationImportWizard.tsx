@@ -38,11 +38,8 @@ import {
   customNameFromReason,
   diffQuotationGroups,
 } from '@/features/projects/quotationReimport'
-import {
-  applyRowInclusions,
-  type ParsedDoorGroupPreview,
-  type QuotationParseResult,
-} from '@/features/projects/quotationParser'
+import type { ParsedDoorGroupPreview, QuotationParseResult } from '@/features/projects/quotationParser'
+import { applyRowInclusions } from '@/features/projects/quotationGrouping'
 import {
   makePartIndex,
   parseDoorSize,
