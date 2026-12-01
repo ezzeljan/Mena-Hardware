@@ -59,7 +59,7 @@ export interface ParsedQuotationDoor {
  * variation; without one it isn't counted. Red ('removed'): the door is
  * excluded even with a QTY.
  */
-export interface VariationRow {
+interface VariationRow {
   row: number;
   rawRef: string;
   room_name: string;
@@ -91,7 +91,7 @@ export interface ParsedDoorGroupPreview {
   prep_values?: Record<string, string>;
 }
 
-export interface ParseIssue {
+interface ParseIssue {
   row: number;
   severity: 'warning' | 'error';
   message: string;
@@ -112,7 +112,7 @@ export interface IssueSplit {
 }
 
 /** A row left out of scope, with why. Rows with a numeric QTY can be included again. */
-export interface ExcludedQuotationRow {
+interface ExcludedQuotationRow {
   row: number;
   rawRef: string;
   room_name: string;
@@ -475,7 +475,7 @@ export function joinValues(a: Record<string, string>, b: Record<string, string>)
   return out;
 }
 
-export function groupDoors(doors: ParsedQuotationDoor[]): ParsedDoorGroupPreview[] {
+function groupDoors(doors: ParsedQuotationDoor[]): ParsedDoorGroupPreview[] {
   const groupMap = new Map<string, ParsedDoorGroupPreview>();
   const roomsOf = new Map<string, Map<string, string>>(); // key -> ROOM -> room as first written
   const roomQty = new Map<string, Map<string, number>>(); // key -> ROOM -> doors

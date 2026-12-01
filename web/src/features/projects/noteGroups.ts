@@ -8,7 +8,7 @@
  *     added L2 (vestibule lock)
  */
 
-export interface NoteGroup {
+interface NoteGroup {
   /** What caused the changes ("LOCK PREP 25 (lockable)", "Hinge", "Stop"); '' for notes without one. */
   cause: string
   items: string[]

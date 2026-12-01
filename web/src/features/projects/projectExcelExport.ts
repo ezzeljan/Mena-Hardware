@@ -21,7 +21,7 @@ import { doorsOf } from '@/features/projects/doorView'
 /** Default sheet title (row 1); editable in the export dialog. */
 export const DEFAULT_EXPORT_TITLE = 'NOVAS HARDWARE - SATIN STAINLESS STEEL'
 
-export interface ProjectExportInput {
+interface ProjectExportInput {
   /** Used for the file name, e.g. "SV002 — McLaren St". */
   projectName: string
   /** Row 2 "Project: ..." — the project name without the reference no. Defaults to projectName. */

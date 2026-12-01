@@ -17,9 +17,9 @@
  * part). When none fits, the line is kept and a note says why.
  */
 
-export const TALL_DOOR_MM = 2100;
+const TALL_DOOR_MM = 2100;
 /** Non-rated doors taller than this get an extra hinge per leaf (no EXTRA HINGE column). */
-export const TALL_NON_RATED_DOOR_MM = 2400;
+const TALL_NON_RATED_DOOR_MM = 2400;
 const HINGES_PER_LEAF_STANDARD = 3;
 
 /** Short / long perimeter seal pairs, by legend. */
@@ -53,7 +53,7 @@ export interface SizingLine {
   part_id: string | null;
 }
 
-export interface SizingDoor {
+interface SizingDoor {
   classification: string | null;
   leaf: string | null;
   door_size: string | null;

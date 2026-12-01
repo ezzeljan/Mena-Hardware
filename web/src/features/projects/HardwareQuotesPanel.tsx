@@ -18,7 +18,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-export const VERSION_STATUS_TEXT: Record<VersionStatus, string> = {
+const VERSION_STATUS_TEXT: Record<VersionStatus, string> = {
   draft: 'Draft — being prepared by the estimators',
   submitted: 'Waiting for PM review',
   approved: 'Approved',

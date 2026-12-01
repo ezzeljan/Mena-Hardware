@@ -15,7 +15,7 @@ import { makeGroupFinder } from '@/features/projects/groupKey'
  * keeps its lines. Both are listed so they can be checked.
  */
 
-export interface QuotationChanges {
+interface QuotationChanges {
   added: ParsedDoorGroupPreview[]
   removed: DoorGroup[]
   qtyChanged: Array<{ group: ParsedDoorGroupPreview; oldQty: number; newQty: number }>

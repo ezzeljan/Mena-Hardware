@@ -3,7 +3,7 @@ import { Check, FileSpreadsheet, Loader2 } from 'lucide-react'
 import type { ParseStage } from '@/features/projects/quotationParser'
 
 /** The parser's stages, then matching door groups to standard sets (on the page). */
-export type ImportStage = ParseStage | 'match'
+type ImportStage = ParseStage | 'match'
 
 export interface ImportProgress {
   stage: ImportStage

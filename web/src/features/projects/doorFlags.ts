@@ -57,12 +57,6 @@ const ITEMS: CommentItem[] = [
   { label: 'Viewer', pattern: /peep\s*hole|door\s*viewer/i, byOthersRulesOut: true },
 ]
 
-/** Items a door's comments ask for, by label (also part of the door's hardware). */
-export const COMMENT_ITEMS: Array<[label: string, pattern: RegExp]> = ITEMS.map((i) => [
-  i.label,
-  i.pattern,
-])
-
 /** True when some part of the comments mentions the item without ruling it out. */
 function asks(item: CommentItem, comments: string): boolean {
   return comments
@@ -102,7 +96,7 @@ function strikeValue(door: FlagDoor): string {
   return token ? token.slice(4) : ''
 }
 
-export const FLAG_RULES: FlagRule[] = [
+const FLAG_RULES: FlagRule[] = [
   {
     label: 'Electric strike (ES column)',
     part: { legend: 'ES' },
@@ -181,7 +175,7 @@ export const ELECTRICAL =
   /(?<!\bnon[\s-]?)\belectric(al)?\b|\belectro\s*-?\s*magnet|card\s*reader|reed\s*switch|ving\s*card|access\s*control|mag(netic)?\s*lock|exit\s*button|\bREX\b|intercom|door\s*contact|security\s*contractor|cable\s*transfer|power\s*transfer/i
 
 /** The parts library folder for electrical items supplied by others. */
-export const BY_OTHERS_FOLDER = /electronic|by\s+others/i
+const BY_OTHERS_FOLDER = /electronic|by\s+others/i
 
 /**
  * Electrical lines (electric strike, card reader, reed switch, Vingcard…):
@@ -203,14 +197,14 @@ export function markByOthers<L extends SizingLine & { mhqt_remarks?: string }>(
   return { lines: out, notes }
 }
 
-export interface FlagOptions {
+interface FlagOptions {
   /** Cost columns the quotation has (they decide over the HW columns). */
   costColumns?: ActivityKey[]
   /** The group's priced activities. */
   activities?: DoorActivities
 }
 
-export interface FlaggedLines<L> {
+interface FlaggedLines<L> {
   lines: L[]
   notes: string[]
 }

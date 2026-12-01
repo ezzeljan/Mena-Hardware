@@ -13,7 +13,7 @@
  */
 import { toPartIndex, type PartIndex, type SizingPart } from './doorSizing'
 
-export interface StartingLine {
+interface StartingLine {
   part: SizingPart
   qty: number
 }

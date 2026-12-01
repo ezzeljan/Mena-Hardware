@@ -1,5 +1,5 @@
 /** A door schedule (HW) column with a value on the door. */
-export interface BuilderItem {
+interface BuilderItem {
   /** The column's header as written in the quotation ("Self Closing"). */
   header: string
   /** The cell's value ("CL", "LO"); null for YES / Y (shown with a check mark). */

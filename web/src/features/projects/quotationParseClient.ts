@@ -6,7 +6,7 @@ type WorkerReply =
   | { progress: ParseProgress }
 
 /** The file itself could not be parsed (wrong layout, not a quotation, ...). */
-export class QuotationParseError extends Error {}
+class QuotationParseError extends Error {}
 
 function parseInWorker(buffer: ArrayBuffer, onProgress?: (p: ParseProgress) => void): Promise<QuotationParseResult> {
   return new Promise((resolve, reject) => {

@@ -21,7 +21,7 @@
 import { toPartIndex, type PartIndex, type SizingPart } from './doorSizing'
 import type { ActivityLine } from './activityRules'
 
-export type LockKind =
+type LockKind =
   | 'lock'
   | 'rimlock'
   | 'cylinder'
@@ -55,7 +55,7 @@ export interface LockDoor {
   room: string
 }
 
-export type LockNeed = 'lockable' | 'nonlockable'
+type LockNeed = 'lockable' | 'nonlockable'
 
 const tokens = (hardware: string) => hardware.split(' · ')
 const hasLockColumn = (hardware: string) => tokens(hardware).some((t) => t === 'Lock' || t.startsWith('Lock: '))
@@ -73,7 +73,7 @@ export function lockNeedOf(door: LockDoor): { need: LockNeed | null; sure: boole
   return { need: null, sure: false, prep }
 }
 
-export interface LockResult<L> {
+interface LockResult<L> {
   lines: L[]
   notes: string[]
 }

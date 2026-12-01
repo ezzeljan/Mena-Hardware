@@ -1,9 +1,9 @@
 import type { DoorGroup, ProjectLine } from '@/types/database'
 import { makeGroupFinder } from '@/features/projects/groupKey'
 
-export type LineDiffKind = 'added' | 'removed' | 'changed' | 'unchanged'
+type LineDiffKind = 'added' | 'removed' | 'changed' | 'unchanged'
 
-export interface LineDiffItem {
+interface LineDiffItem {
   kind: LineDiffKind
   sku: string
   description: string
@@ -13,7 +13,7 @@ export interface LineDiffItem {
   afterPrice: number | null
 }
 
-export interface GroupDiffItem {
+interface GroupDiffItem {
   groupKey: string
   roomName: string
   classification: string
@@ -24,7 +24,7 @@ export interface GroupDiffItem {
   lines: LineDiffItem[]
 }
 
-export interface VersionDiffResult {
+interface VersionDiffResult {
   groups: GroupDiffItem[]
   summary: {
     added: number

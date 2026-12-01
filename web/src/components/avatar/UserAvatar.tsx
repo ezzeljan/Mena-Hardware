@@ -8,7 +8,7 @@ const SIZES = {
   lg: 'h-20 w-20 text-2xl',
 } as const
 
-export type AvatarSize = keyof typeof SIZES
+type AvatarSize = keyof typeof SIZES
 
 interface UserAvatarProps {
   name: string | null | undefined

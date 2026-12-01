@@ -11,7 +11,7 @@ import type { DoorGroup, ProjectVersion, QuoteSheet, VersionComment } from '@/ty
 
 const MAX_LENGTH = 2000
 
-export const versionCommentsKey = (versionId: string | undefined) => ['version_comments', versionId]
+const versionCommentsKey = (versionId: string | undefined) => ['version_comments', versionId]
 
 /** All comments on a version, oldest first (refreshed every 30 s). */
 export function useVersionComments(versionId: string | undefined) {

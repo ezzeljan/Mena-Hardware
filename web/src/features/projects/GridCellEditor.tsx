@@ -3,7 +3,7 @@ import type { Part } from '@/types/database'
 import { SkuAutocomplete } from '@/features/standard-sets/SkuAutocomplete'
 import { Input } from '@/components/ui/input'
 
-export interface CellMove {
+interface CellMove {
   dRow: number
   dCol: number
 }

@@ -12,7 +12,7 @@
 import { ACTIVITY_LABEL, activitiesToken, type ActivityKey, type DoorActivities } from './doorActivities'
 import { joinValues, type ParsedDoorGroupPreview } from './quotationParser'
 
-export interface HardwareItem {
+interface HardwareItem {
   /** Shown and compared as written, e.g. "Closer", "Grille: DG", "Prep: Stop ×2". */
   label: string
   activity?: { key: ActivityKey; qty: number }
@@ -21,7 +21,7 @@ export interface HardwareItem {
 
 const PREP = 'Prep: '
 
-export function hardwareItems(g: Pick<ParsedDoorGroupPreview, 'hardware' | 'activities' | 'extra_hinges'>): HardwareItem[] {
+function hardwareItems(g: Pick<ParsedDoorGroupPreview, 'hardware' | 'activities' | 'extra_hinges'>): HardwareItem[] {
   const items: HardwareItem[] = []
   for (const token of (g.hardware ?? '').split(' · ').map((t) => t.trim()).filter(Boolean)) {
     if (token.startsWith(PREP)) continue // from activities, one item each below
@@ -35,7 +35,7 @@ export function hardwareItems(g: Pick<ParsedDoorGroupPreview, 'hardware' | 'acti
   return items
 }
 
-export interface UncommonHardware {
+interface UncommonHardware {
   label: string
   inRooms: string[]
   notInRooms: string[]

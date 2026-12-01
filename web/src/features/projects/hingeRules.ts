@@ -11,14 +11,14 @@
  */
 import { toPartIndex, type PartIndex, type SizingLine, type SizingPart } from './doorSizing'
 
-export interface HingeType {
+interface HingeType {
   code: string
   name: string
   /** Does a part's description say it's this type? */
   is: RegExp
 }
 
-export const HINGE_TYPES: HingeType[] = [
+const HINGE_TYPES: HingeType[] = [
   { code: 'LO', name: 'Lift Off', is: /lift\s*-?\s*off|\bLOL\b/i },
   { code: 'BH', name: 'Ball Bearing', is: /ball\s*bearing|\b\d*\s*BB\b/i },
 ]

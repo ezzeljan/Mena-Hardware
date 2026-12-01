@@ -20,11 +20,11 @@
 const SEP = ' | '
 
 /** Room part of older keys whose group was merged across rooms. */
-export const ANY_ROOM = '*'
+const ANY_ROOM = '*'
 /** Door type part of new keys: groups are not split by door type. */
-export const ANY_TAG = '*'
+const ANY_TAG = '*'
 
-export interface GroupKeyParts {
+interface GroupKeyParts {
   tag: string
   room: string
   classification: string
@@ -49,7 +49,7 @@ export function parseGroupKey(key: string): GroupKeyParts {
 }
 
 /** Room as compared in keys: capitals and spacing don't matter. */
-export function roomKeyOf(room: string): string {
+function roomKeyOf(room: string): string {
   return room.replace(/\s+/g, ' ').trim().toUpperCase()
 }
 

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import type { Supplier } from '@/types/database'
 
-export type SupplierOption = Pick<Supplier, 'id' | 'name' | 'is_owner_supplied'>
+type SupplierOption = Pick<Supplier, 'id' | 'name' | 'is_owner_supplied'>
 
 /** All suppliers (id, name), by name. For sheet and award pickers. */
 export function useSupplierOptions(enabled = true) {

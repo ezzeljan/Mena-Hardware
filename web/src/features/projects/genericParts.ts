@@ -39,9 +39,9 @@ export interface ResolvablePart {
   folder_id?: string | null
 }
 
-export type GenericPick = 'preferred' | 'folder' | 'default'
+type GenericPick = 'preferred' | 'folder' | 'default'
 
-export interface GenericResolution<P extends ResolvablePart> {
+interface GenericResolution<P extends ResolvablePart> {
   part: P
   how: GenericPick
 }

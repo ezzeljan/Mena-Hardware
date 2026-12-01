@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
-export const userRoleSchema = z.enum(['admin', 'estimator', 'pm', 'viewer'])
+const userRoleSchema = z.enum(['admin', 'estimator', 'pm', 'viewer'])
 
-export const leafTypeSchema = z.enum(['SINGLE', 'DOUBLE', 'CAVITY SINGLE', 'CAVITY DOUBLE', 'TRIPLE', ''])
+const leafTypeSchema = z.enum(['SINGLE', 'DOUBLE', 'CAVITY SINGLE', 'CAVITY DOUBLE', 'TRIPLE', ''])
 
 export const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
@@ -128,9 +128,9 @@ export const updateUserRoleSchema = z.object({
   role: userRoleSchema,
 })
 
-export const projectStatusSchema = z.enum(['active', 'archived'])
+const projectStatusSchema = z.enum(['active', 'archived'])
 
-export const projectStageSchema = z.enum(['tender', 'awarded'])
+const projectStageSchema = z.enum(['tender', 'awarded'])
 
 export const projectFormSchema = z.object({
   reference_no: z.string().trim().max(40, 'Reference No. is too long'),

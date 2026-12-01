@@ -11,7 +11,7 @@ import type { ParsedQuotationDoor } from '@/features/projects/quotationParser'
 /** A door's comments as parsed (or as saved with the door group). */
 export type CommentSource = Pick<ParsedQuotationDoor, 'schedule_comments' | 'mena_comments' | 'comment_colors'>
 
-export function ItemList({ items, className = 'text-neutral-600', testId }: { items: string[]; className?: string; testId: string }) {
+function ItemList({ items, className = 'text-neutral-600', testId }: { items: string[]; className?: string; testId: string }) {
   if (items.length === 0) return <span className="text-neutral-400">—</span>
   return (
     <ul className={`space-y-0.5 text-[11px] ${className}`} data-testid={testId}>
