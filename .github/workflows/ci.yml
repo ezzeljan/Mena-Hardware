@@ -39,6 +39,10 @@ jobs:
 
       - name: Build Production Bundle
         run: npm run build
+        env:
+          # The build needs a Supabase URL for the security headers (vite.config.ts).
+          # This bundle is only checked, never deployed, so a placeholder will do.
+          VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
 
       - name: Verify no service-role key in bundle
         run: |
