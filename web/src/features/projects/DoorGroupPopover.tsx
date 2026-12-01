@@ -50,8 +50,10 @@ export function DoorGroupPopover({
       const below = window.innerHeight - r.bottom - GAP - MARGIN
       const above = r.top - GAP - MARGIN
       const height = panelRef.current?.offsetHeight ?? 0
-      const openAbove = height > below && above > below
-      const maxHeight = Math.max(160, openAbove ? above : below)
+      // Above when it doesn't fit below and there's more room above (or too
+      // little below for a useful panel); never taller than the room it has.
+      const openAbove = (height > below || below < 160) && above > below
+      const maxHeight = Math.max(0, openAbove ? above : below)
       const shown = Math.min(height, maxHeight)
       const left = Math.min(Math.max(MARGIN, r.left), window.innerWidth - WIDTH - MARGIN)
       setPos({ top: openAbove ? r.top - GAP - shown : r.bottom + GAP, left, maxHeight })

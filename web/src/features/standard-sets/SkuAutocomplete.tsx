@@ -39,6 +39,8 @@ function rankOf(part: Part, q: string, field: 'sku' | 'description'): number | n
   const sku = part.sku.toLowerCase()
   const desc = part.description.toLowerCase()
   const [first, second] = field === 'sku' ? [sku, desc] : [desc, sku]
+  // Exactly what was typed comes first ("L100" before "L1001"), so Enter picks it.
+  if (first.trim() === q) return -1
   if (first.startsWith(q)) return 0
   if (first.split(/[\s/-]+/).some((w) => w.startsWith(q))) return 1
   if (first.includes(q)) return 2

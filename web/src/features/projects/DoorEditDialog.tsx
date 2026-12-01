@@ -118,11 +118,11 @@ export function DoorEditDialog({ pending, sheetName, busy, error, onCancel, onCh
         </p>
 
         <div className="space-y-2" role="radiogroup" aria-label="Apply the change to">
-          {option('group', `Every door in the group (${qty} doors)`, `${group.room_name} keeps one set of hardware for all its doors.`)}
+          {option('group', `Every door in the group (${qty} doors)`, 'The group keeps one set of hardware for all its doors.')}
           {option(
             'split',
             'Just this door — its own group',
-            `This door becomes a new group of 1 with the change; ${group.room_name} goes down to ${qty - 1} door${qty - 1 === 1 ? '' : 's'}.`,
+            `This door becomes a new group of 1 with the change; the group goes down to ${qty - 1} door${qty - 1 === 1 ? '' : 's'}.`,
           )}
           {matches.length === 0
             ? option(

@@ -231,12 +231,9 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
   // (remembered in this browser). Only the grid zooms, not the page.
   const [zoom, setZoomState] = useState<number>(readZoom)
   const setZoom = useCallback((next: number | ((z: number) => number)) => {
-    setZoomState((z) => {
-      const value = typeof next === 'function' ? next(z) : next
-      saveZoom(value)
-      return value
-    })
+    setZoomState((z) => (typeof next === 'function' ? next(z) : next))
   }, [])
+  useEffect(() => saveZoom(zoom), [zoom])
   // Keep the same rows in view: the scroll position scales with the zoom.
   const prevZoomRef = useRef(zoom)
   useLayoutEffect(() => {
@@ -493,7 +490,8 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
   const [mergeError, setMergeError] = useState<string | null>(null)
   // Worked out when the dialog opens (the ticked groups and their lines then).
   const [mergePlan, setMergePlan] = useState<MergePlan | null>(null)
-  // A new version or sheet starts with nothing selected.
+  // A new version starts with nothing selected. Door groups are the same on
+  // every sheet, so ticked groups stay ticked when the sheet changes.
   useEffect(() => setSelectedGroupIds(new Set()), [activeVersion?.id])
   const toggleGroupSelected = useCallback((groupId: string) => {
     setSelectedGroupIds((prev) => {
@@ -635,7 +633,11 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
     let doorLines = linesRef.current.filter((l) => l.group_id === groupId)
     if (change.kind === 'update') doorLines = doorLines.map((l) => (l.id === change.line.id ? change.next : l))
     else if (change.kind === 'delete') doorLines = doorLines.filter((l) => l.id !== change.line.id)
-    else if (sheet) {
+    else if (!sheet) {
+      // No sheet to add the line to yet: nothing to ask about.
+      applyToGroup.current(change)
+      return
+    } else {
       const onSheet = doorLines.filter((l) => l.sheet_id === sheet.id)
       doorLines = [
         ...doorLines,
@@ -670,8 +672,9 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
         const nextSku = rawVal.trim()
         if (nextSku !== line.sku) {
           // A typed (or cleared) part number links to the library part with
-          // that number, or to none: the old part's supplier, legend and
-          // price no longer apply.
+          // that number, or to none, so the old part's legend goes. The price
+          // stays as typed (the estimator may fill it in next). A chosen
+          // manufacturer follows the new part, or stays when there is none.
           const linked = nextSku ? partLookups.partBySku.get(nextSku.toUpperCase()) : undefined
           updated = {
             ...line,
@@ -1088,7 +1091,13 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
       p_sku: current.sku,
       p_supplier_id: supplierId,
     })
-    const swap = !error && typeof data === 'string' ? partById.get(data) : undefined
+    if (error) {
+      // A failed lookup isn't "no part": leave the line as it is.
+      setSaveStatus('error')
+      setSaveError(`Couldn't change the manufacturer: ${error.message}`)
+      return
+    }
+    const swap = typeof data === 'string' ? partById.get(data) : undefined
     const latest = linesRef.current.find((l) => l.id === line.id) ?? line
     if (swap) {
       apply({

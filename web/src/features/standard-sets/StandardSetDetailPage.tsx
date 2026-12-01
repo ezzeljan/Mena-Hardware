@@ -114,14 +114,15 @@ export function StandardSetDetailPage() {
   // import swaps each for the supplier's part (migration 027).
   const genericQuery = useQuery({
     queryKey: ['generic_items'],
-    queryFn: async (): Promise<GenericItem[]> => {
-      const { data, error } = await supabase
-        .from('generic_items')
-        .select('id, code, description, folder_id, active')
-        .order('description', { ascending: true })
-      if (error) throw error
-      return (Array.isArray(data) ? data : []) as GenericItem[]
-    },
+    queryFn: (): Promise<GenericItem[]> =>
+      fetchAllRows<GenericItem>((from, to) =>
+        supabase
+          .from('generic_items')
+          .select('id, code, description, folder_id, active')
+          .order('description', { ascending: true })
+          .order('id')
+          .range(from, to),
+      ),
   })
   const genericByCode = useMemo(
     () => new Map((genericQuery.data ?? []).map((g) => [g.code.trim().toUpperCase(), g])),

@@ -70,11 +70,13 @@ function useQuoteUploads(versions: ProjectVersion[]) {
   const items = useMemo((): QuoteUploadItem[] => {
     if (!query.data) return []
     const uploads = new Map(query.data.uploads.map((u) => [u.id, u]))
+    const variationRows = new Map(
+      query.data.uploads.map((u) => [u.id, new Set((u.parse_report?.variationRows ?? []).map((x) => x.row))]),
+    )
     const doorsOf = new Map<string, DoorRecord[]>()
     for (const d of query.data.doors) {
-      const v = new Set((uploads.get(d.upload_id)?.parse_report?.variationRows ?? []).map((x) => x.row))
       const list = doorsOf.get(d.upload_id) ?? []
-      list.push({ ...d, variation: v.has(d.source_row) })
+      list.push({ ...d, variation: variationRows.get(d.upload_id)?.has(d.source_row) ?? false })
       doorsOf.set(d.upload_id, list)
     }
     const present = ids.filter((id) => uploads.has(id))

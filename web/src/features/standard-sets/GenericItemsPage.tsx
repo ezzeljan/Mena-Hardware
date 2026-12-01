@@ -42,11 +42,22 @@ export function GenericItemsPage() {
     queryKey: ['generic_items', 'page'],
     queryFn: async () => {
       const [items, prefs, folders, suppliers, parts] = await Promise.all([
-        supabase
-          .from('generic_items')
-          .select('id, code, description, folder_id, active')
-          .order('description'),
-        supabase.from('generic_item_parts').select('generic_id, supplier_id, part_id'),
+        fetchAllRows<GenericItem>((from, to) =>
+          supabase
+            .from('generic_items')
+            .select('id, code, description, folder_id, active')
+            .order('description')
+            .order('id')
+            .range(from, to),
+        ),
+        fetchAllRows<GenericPreference>((from, to) =>
+          supabase
+            .from('generic_item_parts')
+            .select('generic_id, supplier_id, part_id')
+            .order('generic_id')
+            .order('supplier_id')
+            .range(from, to),
+        ),
         supabase.from('part_folders').select('id, name'),
         supabase.from('suppliers').select('id, name').order('name'),
         fetchAllRows<PartRow>((from, to) =>
@@ -58,11 +69,11 @@ export function GenericItemsPage() {
             .range(from, to),
         ),
       ])
-      for (const r of [items, prefs, folders, suppliers]) if (r.error) throw r.error
+      for (const r of [folders, suppliers]) if (r.error) throw r.error
       const list = <T,>(d: unknown) => (Array.isArray(d) ? (d as T[]) : [])
       return {
-        items: list<GenericItem>(items.data),
-        prefs: list<GenericPreference>(prefs.data),
+        items,
+        prefs,
         folders: new Map(
           list<{ id: string; name: string }>(folders.data).map((f) => [f.id, f.name]),
         ),

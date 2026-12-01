@@ -316,15 +316,19 @@ export function QuotationImportWizard({
     queryKey: ['generic_items', 'with-preferences'],
     queryFn: async () => {
       const [items, prefs] = await Promise.all([
-        supabase.from('generic_items').select('id, code, description, folder_id, active'),
-        supabase.from('generic_item_parts').select('generic_id, supplier_id, part_id'),
+        fetchAllRows<GenericItem>((from, to) =>
+          supabase.from('generic_items').select('id, code, description, folder_id, active').order('id').range(from, to),
+        ),
+        fetchAllRows<GenericPreference>((from, to) =>
+          supabase
+            .from('generic_item_parts')
+            .select('generic_id, supplier_id, part_id')
+            .order('generic_id')
+            .order('supplier_id')
+            .range(from, to),
+        ),
       ])
-      if (items.error) throw items.error
-      if (prefs.error) throw prefs.error
-      return {
-        items: (Array.isArray(items.data) ? items.data : []) as GenericItem[],
-        prefs: (Array.isArray(prefs.data) ? prefs.data : []) as GenericPreference[],
-      }
+      return { items, prefs }
     },
   })
   // The supplier generic items are quoted from: the first sheet's (a new
