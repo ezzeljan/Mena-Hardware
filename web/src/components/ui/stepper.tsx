@@ -57,7 +57,7 @@ export function Stepper({
               >
                 <span
                   className={cn(
-                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-mono font-semibold transition-colors',
+                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums font-semibold transition-colors',
                     isCompleted &&
                       'border-neutral-950 bg-neutral-950 text-white',
                     isCurrent &&

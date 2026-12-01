@@ -1203,7 +1203,7 @@ export function QuotationImportWizard({
       <div className="font-semibold text-neutral-950">
         Changes compared with v{baseVersion.version_no}
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-neutral-800">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums text-neutral-800">
         <span>New groups: {quotationChanges.added.length}</span>
         <span>Removed: {quotationChanges.removed.length}</span>
         <span>Door qty changed: {quotationChanges.qtyChanged.length}</span>
@@ -1399,7 +1399,7 @@ export function QuotationImportWizard({
                   <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
                     Parsed Rows
                   </div>
-                  <div className="text-lg font-bold font-mono text-neutral-950">
+                  <div className="text-lg font-bold tabular-nums text-neutral-950">
                     {parseResult.doors.length}
                   </div>
                 </div>
@@ -1407,12 +1407,12 @@ export function QuotationImportWizard({
                   <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
                     Total Door Qty
                   </div>
-                  <div className="text-lg font-bold font-mono text-neutral-950">
+                  <div className="text-lg font-bold tabular-nums text-neutral-950">
                     {parseResult.totalDoorQty}
                   </div>
                   {parseResult.sheetQtyTotal != null && (
                     <div
-                      className={`text-[11px] font-mono ${sheetTotalMismatch ? 'font-semibold text-red-700' : 'text-neutral-500'}`}
+                      className={`text-[11px] tabular-nums ${sheetTotalMismatch ? 'font-semibold text-red-700' : 'text-neutral-500'}`}
                     >
                       Sheet total {parseResult.sheetQtyTotal}
                       {sheetTotalMismatch ? ' — check Issues' : ' ✓'}
@@ -1423,7 +1423,7 @@ export function QuotationImportWizard({
                   <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
                     Door Groups
                   </div>
-                  <div className="text-lg font-bold font-mono text-neutral-950">
+                  <div className="text-lg font-bold tabular-nums text-neutral-950">
                     {parseResult.groups.length}
                   </div>
                 </div>
@@ -1431,7 +1431,7 @@ export function QuotationImportWizard({
                   <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
                     Excluded
                   </div>
-                  <div className="text-lg font-bold font-mono text-neutral-950">
+                  <div className="text-lg font-bold tabular-nums text-neutral-950">
                     {parseResult.excludedCount}
                   </div>
                 </div>
@@ -1439,7 +1439,7 @@ export function QuotationImportWizard({
                   <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
                     Issues
                   </div>
-                  <div className="text-lg font-bold font-mono text-neutral-950">
+                  <div className="text-lg font-bold tabular-nums text-neutral-950">
                     {parseResult.issues.length}
                   </div>
                 </div>
@@ -1513,14 +1513,14 @@ export function QuotationImportWizard({
                     <TableBody>
                       {parseResult.groups.map((g) => (
                         <TableRow key={g.group_key}>
-                          <TableCell className="font-mono text-xs">{g.position}</TableCell>
-                          <TableCell className="font-mono text-xs font-semibold">
+                          <TableCell className="tabular-nums text-xs">{g.position}</TableCell>
+                          <TableCell className="tabular-nums text-xs font-semibold">
                             {g.door_tag || '—'}
                           </TableCell>
                           <TableCell className="text-xs font-medium">{g.room_name}</TableCell>
                           <TableCell className="text-xs">{g.classification ?? '—'}</TableCell>
                           <TableCell className="text-xs">{g.leaf ?? '—'}</TableCell>
-                          <TableCell className="font-mono text-xs">{g.door_size ?? '—'}</TableCell>
+                          <TableCell className="tabular-nums text-xs">{g.door_size ?? '—'}</TableCell>
                           <TableCell>
                             <HardwareCell hardware={g.hardware} headers={hwHeaders} prepValues={g.prep_values} part="builder" />
                           </TableCell>
@@ -1530,7 +1530,7 @@ export function QuotationImportWizard({
                           <TableCell>
                             <CommentsCell doors={g.source_rows.map((row) => doorByRow.get(row))} />
                           </TableCell>
-                          <TableCell className="font-mono text-xs text-right font-semibold">
+                          <TableCell className="tabular-nums text-xs text-right font-semibold">
                             {g.door_qty}
                           </TableCell>
                         </TableRow>
@@ -1558,7 +1558,7 @@ export function QuotationImportWizard({
                     <TableBody>
                       {parseResult.doors.slice(0, 200).map((d) => (
                         <TableRow key={`${d.source_row}-${d.door_ref}`}>
-                          <TableCell className="font-mono text-xs">{d.source_row}</TableCell>
+                          <TableCell className="tabular-nums text-xs">{d.source_row}</TableCell>
                           <TableCell className="text-xs">
                             {d.door_ref}
                             {d.variation && (
@@ -1570,7 +1570,7 @@ export function QuotationImportWizard({
                           <TableCell className="text-xs font-medium">{d.room_name}</TableCell>
                           <TableCell className="text-xs">{d.classification ?? '—'}</TableCell>
                           <TableCell className="text-xs">{d.leaf ?? '—'}</TableCell>
-                          <TableCell className="font-mono text-xs">{d.door_size ?? '—'}</TableCell>
+                          <TableCell className="tabular-nums text-xs">{d.door_size ?? '—'}</TableCell>
                           <TableCell>
                             <HardwareCell hardware={d.hardware} headers={hwHeaders} prepValues={d.prep_values} part="builder" />
                           </TableCell>
@@ -1580,7 +1580,7 @@ export function QuotationImportWizard({
                           <TableCell>
                             <CommentsCell doors={[d]} />
                           </TableCell>
-                          <TableCell className="font-mono text-xs text-right">{d.qty}</TableCell>
+                          <TableCell className="tabular-nums text-xs text-right">{d.qty}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -1604,10 +1604,10 @@ export function QuotationImportWizard({
                     <TableBody>
                       {variationDetails.map(({ v, door, group, existing, others, excludedReason, status }) => (
                         <TableRow key={v.row} className={status === 'added' ? '' : 'text-neutral-400'}>
-                          <TableCell className="font-mono text-xs">{v.row}</TableCell>
+                          <TableCell className="tabular-nums text-xs">{v.row}</TableCell>
                           <TableCell className="text-xs">{v.rawRef}</TableCell>
                           <TableCell className="text-xs font-medium">{v.room_name}</TableCell>
-                          <TableCell className="font-mono text-xs">
+                          <TableCell className="tabular-nums text-xs">
                             {door ? [door.classification, door.leaf, door.door_size].filter(Boolean).join(' · ') : '—'}
                           </TableCell>
                           <TableCell>
@@ -1616,7 +1616,7 @@ export function QuotationImportWizard({
                           <TableCell>
                             <HardwareCell hardware={door?.hardware} headers={hwHeaders} prepValues={door?.prep_values} part="prep" />
                           </TableCell>
-                          <TableCell className="font-mono text-xs text-right">{v.qty ?? '—'}</TableCell>
+                          <TableCell className="tabular-nums text-xs text-right">{v.qty ?? '—'}</TableCell>
                           <TableCell className="text-xs">
                             {status === 'added' && group ? (
                               existing ? (
@@ -1670,11 +1670,11 @@ export function QuotationImportWizard({
                       ) : (
                         parseResult.excluded.map((e) => (
                           <TableRow key={e.row}>
-                            <TableCell className="font-mono text-xs">{e.row}</TableCell>
+                            <TableCell className="tabular-nums text-xs">{e.row}</TableCell>
                             <TableCell className="text-xs">{e.rawRef}</TableCell>
                             <TableCell className="text-xs font-medium">{e.room_name || '—'}</TableCell>
                             <TableCell className="text-xs text-neutral-600">{e.reason}</TableCell>
-                            <TableCell className="font-mono text-xs text-right">{e.qty ?? '—'}</TableCell>
+                            <TableCell className="tabular-nums text-xs text-right">{e.qty ?? '—'}</TableCell>
                             <TableCell>
                               {e.door ? (
                                 <input
@@ -1717,7 +1717,7 @@ export function QuotationImportWizard({
                       ) : (
                         parseResult.issues.map((issue, idx) => (
                           <TableRow key={`${issue.row}-${idx}`}>
-                            <TableCell className="font-mono text-xs">{issue.row}</TableCell>
+                            <TableCell className="tabular-nums text-xs">{issue.row}</TableCell>
                             <TableCell>
                               <Badge variant="outline" className="uppercase text-[10px]">
                                 {issue.severity}
@@ -1810,7 +1810,7 @@ export function QuotationImportWizard({
               <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
                 Total Groups
               </div>
-              <div className="text-lg font-bold font-mono text-neutral-950">
+              <div className="text-lg font-bold tabular-nums text-neutral-950">
                 {draftMatches.length}
               </div>
             </div>
@@ -1818,7 +1818,7 @@ export function QuotationImportWizard({
               <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
                 Confirmed / Manual
               </div>
-              <div className="text-lg font-bold font-mono text-neutral-950">
+              <div className="text-lg font-bold tabular-nums text-neutral-950">
                 {confirmedOrManualCount}
               </div>
             </div>
@@ -1826,7 +1826,7 @@ export function QuotationImportWizard({
               <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
                 Auto (Needs Confirm)
               </div>
-              <div className="text-lg font-bold font-mono text-neutral-950">
+              <div className="text-lg font-bold tabular-nums text-neutral-950">
                 {autoCount}
               </div>
             </div>
@@ -1834,7 +1834,7 @@ export function QuotationImportWizard({
               <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
                 Unmatched
               </div>
-              <div className="text-lg font-bold font-mono text-neutral-950">
+              <div className="text-lg font-bold tabular-nums text-neutral-950">
                 {unmatchedCount}
               </div>
             </div>
@@ -1923,7 +1923,7 @@ export function QuotationImportWizard({
 
                   return (
                     <TableRow key={g.group_key}>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className="tabular-nums text-xs">
                         <span className="flex items-center gap-1.5">
                           {!item.carriedFromGroupId && (
                             <input
@@ -1937,14 +1937,14 @@ export function QuotationImportWizard({
                           {g.position}
                         </span>
                       </TableCell>
-                      <TableCell className="font-mono text-xs font-semibold">
+                      <TableCell className="tabular-nums text-xs font-semibold">
                         {g.door_tag || '—'}
                       </TableCell>
                       <TableCell>
                         <div className="text-xs font-semibold text-neutral-950">
                           {g.room_name}
                         </div>
-                        <div className="text-[11px] text-neutral-600 font-mono">
+                        <div className="text-[11px] text-neutral-600 tabular-nums">
                           {[g.classification || '—', g.leaf || '—', g.door_size || '—'].join(
                             ' · ',
                           )}
@@ -1967,7 +1967,7 @@ export function QuotationImportWizard({
                           </button>
                         )}
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-right font-semibold">
+                      <TableCell className="tabular-nums text-xs text-right font-semibold">
                         {g.door_qty}
                       </TableCell>
                       <TableCell>
@@ -2042,7 +2042,7 @@ export function QuotationImportWizard({
                       </TableCell>
                       <TableCell className="text-xs text-neutral-600 max-w-xs">
                         {item.matchScore !== null && (
-                          <span className="font-mono font-semibold text-neutral-900 mr-1.5">
+                          <span className="tabular-nums font-semibold text-neutral-900 mr-1.5">
                             {Math.round(item.matchScore * 100)}%
                           </span>
                         )}
@@ -2128,7 +2128,7 @@ export function QuotationImportWizard({
               <div className="text-xs font-semibold text-neutral-950 break-all">
                 {uploadedFile.name}
               </div>
-              <div className="text-xs text-neutral-600 space-y-1 font-mono">
+              <div className="text-xs text-neutral-600 space-y-1 tabular-nums">
                 <div>Sheet: {parseResult.sheetName}</div>
                 <div>Parsed Rows: {parseResult.doors.length}</div>
                 <div>Total Door Qty: {parseResult.totalDoorQty}</div>
@@ -2146,7 +2146,7 @@ export function QuotationImportWizard({
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 <span>Matching Review</span>
               </div>
-              <div className="text-xs text-neutral-600 space-y-1 font-mono">
+              <div className="text-xs text-neutral-600 space-y-1 tabular-nums">
                 <div>Total Door Groups: {draftMatches.length}</div>
                 <div>Matched to Standard Set: {matchedCount}</div>
                 <div>Custom Door Groups: {customCount}</div>

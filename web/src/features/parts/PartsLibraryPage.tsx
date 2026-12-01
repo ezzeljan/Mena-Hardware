@@ -304,7 +304,7 @@ export function PartsLibraryPage() {
           </button>
         ),
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-semibold text-neutral-950">
+          <span className="tabular-nums text-xs font-semibold text-neutral-950">
             {row.original.sku}
           </span>
         ),
@@ -315,7 +315,7 @@ export function PartsLibraryPage() {
         header: 'Legend',
         cell: ({ row }) =>
           row.original.legend ? (
-            <span className="font-mono text-xs font-medium text-neutral-800">{row.original.legend}</span>
+            <span className="tabular-nums text-xs font-medium text-neutral-800">{row.original.legend}</span>
           ) : (
             <span className="text-neutral-300">—</span>
           ),
@@ -398,7 +398,7 @@ export function PartsLibraryPage() {
             return (
               <Badge
                 variant="dashed"
-                className="gap-1 font-mono text-[11px]"
+                className="gap-1 tabular-nums text-[11px]"
                 data-testid="no-unit-price-marker"
               >
                 <AlertCircle className="h-3 w-3" />
@@ -407,7 +407,7 @@ export function PartsLibraryPage() {
             )
           }
           return (
-            <span className="font-mono text-sm font-medium text-neutral-950">
+            <span className="tabular-nums text-sm font-medium text-neutral-950">
               {formatCurrency(Number(cost))}
             </span>
           )
@@ -1029,7 +1029,7 @@ export function PartsLibraryPage() {
                     <TableCell className="text-xs text-neutral-700">
                       {new Date(entry.effective_from).toLocaleString()}
                     </TableCell>
-                    <TableCell className="font-mono text-xs font-medium">
+                    <TableCell className="tabular-nums text-xs font-medium">
                       {entry.unit_cost === null
                         ? 'No unit price (NULL)'
                         : formatCurrency(Number(entry.unit_cost))}

@@ -259,7 +259,7 @@ export function ProjectsPage() {
                   key={project.id}
                   className={project.status === 'archived' ? 'opacity-60' : undefined}
                 >
-                  <TableCell className="font-mono text-xs font-semibold text-neutral-950 whitespace-nowrap">
+                  <TableCell className="tabular-nums text-xs font-semibold text-neutral-950 whitespace-nowrap">
                     {project.reference_no || '—'}
                   </TableCell>
                   <TableCell className="font-semibold text-neutral-950">
@@ -301,7 +301,7 @@ export function ProjectsPage() {
                             >
                               {q.builder}
                             </span>
-                            <span className="font-mono text-xs font-semibold">
+                            <span className="tabular-nums text-xs font-semibold">
                               v{q.latest.version_no}
                             </span>
                             <Badge

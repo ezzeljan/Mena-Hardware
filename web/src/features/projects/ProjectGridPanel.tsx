@@ -1253,7 +1253,7 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
     </div>
   )
   const money = (value: number, className = '', testId?: string) => (
-    <div className={`px-1.5 py-0.5 text-right font-mono font-bold text-neutral-950 ${className}`} data-testid={testId}>
+    <div className={`px-1.5 py-0.5 text-right tabular-nums font-bold text-neutral-950 ${className}`} data-testid={testId}>
       {formatCurrency(value)}
     </div>
   )
@@ -1307,9 +1307,9 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
                   e.currentTarget.blur()
                 }
               }}
-              className="w-14 text-right font-mono font-bold text-neutral-950 focus:outline-none disabled:bg-transparent"
+              className="w-14 text-right tabular-nums font-bold text-neutral-950 focus:outline-none disabled:bg-transparent"
             />
-            <span className="font-mono font-bold text-neutral-700 ml-0.5">%</span>
+            <span className="tabular-nums font-bold text-neutral-700 ml-0.5">%</span>
           </label>
         )
       case '0:11':
@@ -1329,7 +1329,7 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
       case '2:8':
         return <div className="text-right text-[11px] font-bold uppercase text-sky-900">Overall door qty:</div>
       case '2:9':
-        return <div className="text-right font-mono font-bold text-neutral-950" data-testid="grid-overall-door-qty">{totalDoors}</div>
+        return <div className="text-right tabular-nums font-bold text-neutral-950" data-testid="grid-overall-door-qty">{totalDoors}</div>
       case '2:14':
         return label('Deliveries', 'right')
       case '2:15':
@@ -1482,7 +1482,7 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
                 </label>
               )}
               {editable && (
-                <Badge variant="outline" className="font-mono text-[11px] gap-1.5">
+                <Badge variant="outline" className="tabular-nums text-[11px] gap-1.5">
                   {saveStatus === 'saving' && (
                     <>
                       <Loader2 className="h-3 w-3 animate-spin" />

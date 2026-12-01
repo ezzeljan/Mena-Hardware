@@ -155,7 +155,7 @@ export function AwardProjectDialog({
                     onChange={() => setQuoteId(c.quote.id)}
                   />
                   <span className="flex-1 font-medium">{c.quote.builder_name}</span>
-                  <span className="font-mono text-[11px]">
+                  <span className="tabular-nums text-[11px]">
                     {c.latest ? `v${c.latest.version_no} · ${c.latest.status.replace('_', ' ')}` : 'no versions'}
                   </span>
                 </label>

@@ -257,7 +257,7 @@ function SummaryText({ text }: { text: string }) {
     <>
       {pieces.map((piece, i) =>
         /^v\d+$/.test(piece) ? (
-          <span key={i} className="font-mono font-semibold text-neutral-950">
+          <span key={i} className="tabular-nums font-semibold text-neutral-950">
             {piece}
           </span>
         ) : (

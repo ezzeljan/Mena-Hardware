@@ -118,7 +118,7 @@ export function QuoteUploadHistory({ versions }: { versions: ProjectVersion[] })
               {when(upload.created_at)}
               {people.get(upload.uploaded_by)?.full_name ? ` · ${people.get(upload.uploaded_by)!.full_name}` : ''}
             </span>
-            <span className="font-mono text-neutral-700">{doorQty} doors</span>
+            <span className="tabular-nums text-neutral-700">{doorQty} doors</span>
             {variationQty > 0 && (
               <span className="border border-green-700 bg-green-50 px-1 text-[11px] font-semibold text-green-800">
                 {variationQty} added in variation

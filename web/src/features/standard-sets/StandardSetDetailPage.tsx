@@ -394,7 +394,7 @@ export function StandardSetDetailPage() {
               </Badge>
             )}
           </div>
-          <div className="text-xs text-neutral-600 mt-1.5 font-mono">
+          <div className="text-xs text-neutral-600 mt-1.5 tabular-nums">
             Door Size: {set.door_size || '—'} &bull; {sortedLines.length} Line Item
             {sortedLines.length === 1 ? '' : 's'}
           </div>
@@ -404,7 +404,7 @@ export function StandardSetDetailPage() {
           <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
             Total Set Cost
           </div>
-          <div className="text-xl font-bold font-mono text-neutral-950">
+          <div className="text-xl font-bold tabular-nums text-neutral-950">
             {formatCurrency(totalSetCost)}
           </div>
           {unpricedCount > 0 && (
@@ -455,32 +455,32 @@ export function StandardSetDetailPage() {
 
               return (
                 <TableRow key={line.id}>
-                  <TableCell className="font-mono text-xs text-neutral-500">
+                  <TableCell className="tabular-nums text-xs text-neutral-500">
                     {index + 1}
                   </TableCell>
-                  <TableCell className="font-mono text-xs font-semibold text-neutral-950">
+                  <TableCell className="tabular-nums text-xs font-semibold text-neutral-950">
                     {line.sku}
                   </TableCell>
                   <TableCell className="text-sm text-neutral-900">
                     {line.description}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-sm">
+                  <TableCell className="text-right tabular-nums text-sm">
                     {Number(line.qty)}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-sm">
+                  <TableCell className="text-right tabular-nums text-sm">
                     {hasUnitPrice ? (
                       formatCurrency(Number(line.unit_price))
                     ) : (
                       <Badge
                         variant="dashed"
-                        className="gap-1 font-mono text-[11px]"
+                        className="gap-1 tabular-nums text-[11px]"
                       >
                         <AlertCircle className="h-3 w-3" />
                         <span>Blank (NULL)</span>
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-sm font-medium">
+                  <TableCell className="text-right tabular-nums text-sm font-medium">
                     {lineTotal === null ? '—' : formatCurrency(lineTotal)}
                   </TableCell>
                   {isAdmin && (

@@ -72,7 +72,7 @@ export function ParsingProgress({
           </div>
           {/* Opening has no real progress, so no number (the bar eases on its own). */}
           {progress.stage !== 'open' && (
-            <div className="font-mono text-sm font-semibold text-neutral-950 tabular-nums">{Math.round(percent)}%</div>
+            <div className="text-sm font-semibold text-neutral-950 tabular-nums">{Math.round(percent)}%</div>
           )}
         </div>
 
@@ -114,7 +114,7 @@ export function ParsingProgress({
                 <span className={state === 'current' ? 'font-medium' : ''}>
                   {s.label}
                   {s.stage === 'rows' && state === 'current' && progress.total ? (
-                    <span className="ml-1 font-mono tabular-nums text-neutral-500">
+                    <span className="ml-1 tabular-nums text-neutral-500">
                       {progress.done ?? 0}/{progress.total}
                     </span>
                   ) : null}

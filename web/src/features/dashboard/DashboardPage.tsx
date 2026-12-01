@@ -26,7 +26,7 @@ function SectionCard({
           <h2 className="text-sm font-bold text-neutral-950">{section.title}</h2>
           <p className="text-xs text-neutral-600 mt-0.5">{section.description}</p>
         </div>
-        <span className="font-mono text-lg font-bold text-neutral-950" aria-label={`${section.items.length} items`}>
+        <span className="tabular-nums text-lg font-bold text-neutral-950" aria-label={`${section.items.length} items`}>
           {section.items.length}
         </span>
       </div>
@@ -62,7 +62,7 @@ function SectionCard({
                     }))}
                   />
                   {it.versionLabel && (
-                    <Badge variant="outline" className="font-mono text-[10px]">
+                    <Badge variant="outline" className="tabular-nums text-[10px]">
                       {it.versionLabel}
                     </Badge>
                   )}

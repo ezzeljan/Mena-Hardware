@@ -26,14 +26,14 @@ function DoorTable({ rows }: { rows: DoorChange[] }) {
       <tbody>
         {rows.map((d, i) => (
           <tr key={`${d.row}-${i}`} className="border-t border-neutral-200">
-            <td className="py-1 pr-2 font-mono">{d.row}</td>
-            <td className="py-1 pr-2 font-mono">
+            <td className="py-1 pr-2 tabular-nums">{d.row}</td>
+            <td className="py-1 pr-2 tabular-nums">
               {d.door_ref}
               {d.variation && <VariationBadge />}
             </td>
             <td className="py-1 pr-2">{d.room_name}</td>
-            <td className="py-1 pr-2 font-mono text-neutral-600">{spec(d)}</td>
-            <td className="py-1 text-right font-mono">{d.qty}</td>
+            <td className="py-1 pr-2 tabular-nums text-neutral-600">{spec(d)}</td>
+            <td className="py-1 text-right tabular-nums">{d.qty}</td>
           </tr>
         ))}
       </tbody>
@@ -65,7 +65,7 @@ export function DoorChangesSummary({
   const none = n.added === 0 && n.removed === 0 && n.changed === 0
   return (
     <div className={cn('space-y-1.5', className)} data-testid="door-changes">
-      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-neutral-800">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums text-xs text-neutral-800">
         <span>
           Doors added: {n.added}
           {n.addedInVariation > 0 && ` (${n.addedInVariation} in variation)`}
@@ -101,15 +101,15 @@ export function DoorChangesSummary({
               <tbody>
                 {changes.changed.map((c, i) => (
                   <tr key={`${c.after.row}-${i}`} className="border-t border-neutral-200">
-                    <td className="py-1 pr-2 font-mono">{c.after.row}</td>
-                    <td className="py-1 pr-2 font-mono">
+                    <td className="py-1 pr-2 tabular-nums">{c.after.row}</td>
+                    <td className="py-1 pr-2 tabular-nums">
                       {c.after.door_ref}
                       {c.after.variation && <VariationBadge />}
                     </td>
                     <td className="py-1 pr-2">{c.after.room_name}</td>
-                    <td className="py-1 pr-2 font-mono text-neutral-500 line-through">{spec(c.before)}</td>
-                    <td className="py-1 pr-2 font-mono">{spec(c.after)}</td>
-                    <td className="py-1 text-right font-mono">{c.after.qty}</td>
+                    <td className="py-1 pr-2 tabular-nums text-neutral-500 line-through">{spec(c.before)}</td>
+                    <td className="py-1 pr-2 tabular-nums">{spec(c.after)}</td>
+                    <td className="py-1 text-right tabular-nums">{c.after.qty}</td>
                   </tr>
                 ))}
               </tbody>

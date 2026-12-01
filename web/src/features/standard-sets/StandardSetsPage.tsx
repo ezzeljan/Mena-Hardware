@@ -314,13 +314,13 @@ export function StandardSetsPage() {
                       <span className="text-xs text-neutral-400">—</span>
                     )}
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-neutral-700">
+                  <TableCell className="tabular-nums text-xs text-neutral-700">
                     {set.door_size || '—'}
                   </TableCell>
-                  <TableCell className="font-mono text-xs">
+                  <TableCell className="tabular-nums text-xs">
                     {lines.length} items
                   </TableCell>
-                  <TableCell className="font-mono text-sm font-medium">
+                  <TableCell className="tabular-nums text-sm font-medium">
                     <div>{formatCurrency(totalCost)}</div>
                     {unpricedCount > 0 && (
                       <div className="text-[10px] text-neutral-500">

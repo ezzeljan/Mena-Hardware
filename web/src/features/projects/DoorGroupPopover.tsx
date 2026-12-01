@@ -110,7 +110,7 @@ export function DoorGroupPopover({
       <header className="flex items-start justify-between gap-3 px-4 py-3">
         <div>
           <div className="text-sm font-semibold text-neutral-950">{group.room_name}</div>
-          {specs && <div className="font-mono text-[11px] text-neutral-500">{specs}</div>}
+          {specs && <div className="tabular-nums text-[11px] text-neutral-500">{specs}</div>}
           <div className="mt-0.5 text-[11px] text-neutral-600">
             {Number(group.door_qty)} door{Number(group.door_qty) === 1 ? '' : 's'}
             {info && info.doors.length > 0 && <> · {info.doors.join(', ')}</>}
@@ -150,7 +150,7 @@ export function DoorGroupPopover({
               <li key={l.id} className="flex gap-1.5 text-[11px]">
                 <Flag className="mt-0.5 h-3 w-3 shrink-0 text-orange-600" aria-hidden="true" />
                 <span>
-                  <span className="font-mono font-semibold text-neutral-950">{l.sku}</span>{' '}
+                  <span className="tabular-nums font-semibold text-neutral-950">{l.sku}</span>{' '}
                   <span className="text-neutral-700">{l.review_flag}</span>
                 </span>
               </li>

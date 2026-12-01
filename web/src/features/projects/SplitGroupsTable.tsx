@@ -75,11 +75,11 @@ export function SplitGroupsTable({ splits, headers }: { splits: IssueSplit[]; he
           return (
             <tr key={s.position} className="border-t border-neutral-200 align-top">
               <td className="px-2 py-1.5">
-                <div className="font-mono font-semibold text-neutral-950">#{s.position}</div>
-                {s.door_tag && <div className="font-mono text-neutral-500">{s.door_tag}</div>}
+                <div className="tabular-nums font-semibold text-neutral-950">#{s.position}</div>
+                {s.door_tag && <div className="tabular-nums text-neutral-500">{s.door_tag}</div>}
               </td>
-              <td className="px-2 py-1.5 text-right font-mono font-semibold text-neutral-950">{s.door_qty}</td>
-              <td className="px-2 py-1.5 font-mono text-neutral-500">
+              <td className="px-2 py-1.5 text-right tabular-nums font-semibold text-neutral-950">{s.door_qty}</td>
+              <td className="px-2 py-1.5 tabular-nums text-neutral-500">
                 {s.source_rows.length > 6 ? `${s.source_rows.slice(0, 6).join(', ')} +${s.source_rows.length - 6}` : s.source_rows.join(', ')}
               </td>
               <td className="px-2 py-1.5">

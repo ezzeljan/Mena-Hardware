@@ -205,7 +205,7 @@ export function GenericItemsPage() {
                 const options = (g.folder_id && partsByFolder.get(g.folder_id)) || []
                 return (
                   <TableRow key={g.id} className="align-top" data-testid="generic-item-row">
-                    <TableCell className="font-mono text-xs font-semibold text-neutral-950">
+                    <TableCell className="tabular-nums text-xs font-semibold text-neutral-950">
                       {g.code}
                     </TableCell>
                     <TableCell className="text-sm text-neutral-900">{g.description}</TableCell>
@@ -224,7 +224,7 @@ export function GenericItemsPage() {
                               {data?.suppliers.get(p.supplier_id) ?? '—'}
                             </span>
                             <span className="min-w-0">
-                              <span className="font-mono font-semibold text-neutral-950">
+                              <span className="tabular-nums font-semibold text-neutral-950">
                                 {part?.sku ?? '—'}
                               </span>
                               <span className="ml-1.5 text-neutral-600">{part?.description}</span>

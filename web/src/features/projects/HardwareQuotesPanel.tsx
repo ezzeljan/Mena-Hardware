@@ -204,7 +204,7 @@ export function HardwareQuotesPanel({
                   {v && !q.needsQuotation ? (
                     <>
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="font-mono font-semibold text-neutral-950">
+                        <span className="tabular-nums font-semibold text-neutral-950">
                           v{v.version_no}
                         </span>
                         <Badge

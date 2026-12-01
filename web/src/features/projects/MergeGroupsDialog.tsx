@@ -71,7 +71,7 @@ export function MergeGroupsDialog({
           {groups.map((g) => (
             <li key={g.id} className="flex items-center justify-between px-3 py-1.5">
               <span className="font-medium text-neutral-950">{g.room_name}</span>
-              <span className="font-mono text-xs text-neutral-600">
+              <span className="tabular-nums text-xs text-neutral-600">
                 {[g.classification, g.leaf, g.door_size].filter(Boolean).join(' · ')} · {Number(g.door_qty)} door
                 {Number(g.door_qty) === 1 ? '' : 's'}
               </span>
@@ -130,7 +130,7 @@ export function MergeGroupsDialog({
                       />
                       <span className="space-y-0.5">
                         <span className="block font-medium text-neutral-950">
-                          <span className="font-mono">{u.sku}</span> ×{u.qtyPerDoor} — {u.description}
+                          <span className="tabular-nums">{u.sku}</span> ×{u.qtyPerDoor} — {u.description}
                         </span>
                         <span className="block text-neutral-600">
                           In {u.inRooms.join(', ')} · not in {u.notInRooms.join(', ')}

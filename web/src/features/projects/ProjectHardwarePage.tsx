@@ -308,7 +308,7 @@ export function ProjectHardwarePage() {
             aria-label="Select project version"
             value={activeVersion?.id ?? ''}
             onChange={(e) => setSelectedVersionId(e.target.value)}
-            className="h-8 border border-neutral-300 bg-white px-2 text-xs font-mono font-semibold text-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950"
+            className="h-8 border border-neutral-300 bg-white px-2 text-xs tabular-nums font-semibold text-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950"
           >
             {versions.map((v) => (
               <option key={v.id} value={v.id}>

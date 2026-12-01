@@ -68,7 +68,7 @@ export function HardwareCell({
                   </>
                 ) : (
                   <>
-                    {b.header}: <span className="font-mono font-semibold">{b.value}</span>
+                    {b.header}: <span className="tabular-nums font-semibold">{b.value}</span>
                   </>
                 )}
               </li>

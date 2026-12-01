@@ -217,7 +217,7 @@ export function SupplierProductsPage() {
           <TableBody>
             {shown.map((p) => (
               <TableRow key={p.id} className={p.active ? undefined : 'text-neutral-400'}>
-                <TableCell className="font-mono text-xs font-semibold">{p.sku}</TableCell>
+                <TableCell className="tabular-nums text-xs font-semibold">{p.sku}</TableCell>
                 <TableCell className="text-xs">{p.legend || '—'}</TableCell>
                 <TableCell className="text-sm">{p.description}</TableCell>
                 <TableCell className="text-xs text-neutral-600">

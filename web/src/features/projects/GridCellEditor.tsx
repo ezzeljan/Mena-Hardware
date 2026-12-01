@@ -79,7 +79,7 @@ export function GridCellEditor({
           autoFocus
           aria-label={partSearch === 'sku' ? 'Part number' : 'Description'}
           placeholder={partSearch === 'sku' ? 'SKU or description…' : 'Type to search parts…'}
-          inputClassName={`${CELL_INPUT} ${partSearch === 'sku' ? 'font-mono' : ''}`}
+          inputClassName={`${CELL_INPUT} ${partSearch === 'sku' ? 'tabular-nums' : ''}`}
           onChange={setValue}
           onSelectPart={(part) => finish(() => onSelectPart(part))}
           onBlur={() => finish(() => onCommit(value))}
@@ -106,7 +106,7 @@ export function GridCellEditor({
           finish(onCancel)
         }
       }}
-      className={`${CELL_INPUT} font-mono ${alignRight ? 'text-right' : ''}`}
+      className={`${CELL_INPUT} tabular-nums ${alignRight ? 'text-right' : ''}`}
     />
   )
 }

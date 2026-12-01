@@ -202,7 +202,7 @@ export function UsersPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-xs text-neutral-700">
-                    {p.email || <span className="font-mono text-neutral-400">{p.id}</span>}
+                    {p.email || <span className="tabular-nums text-neutral-400">{p.id}</span>}
                   </TableCell>
                   <TableCell>
                     <Badge

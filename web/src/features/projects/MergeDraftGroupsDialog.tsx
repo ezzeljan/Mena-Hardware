@@ -53,7 +53,7 @@ export function MergeDraftGroupsDialog({ open, onOpenChange, plan, onConfirm }: 
           {plan.groups.map((g) => (
             <li key={g.group_key} className="flex items-center justify-between gap-3 px-3 py-1.5">
               <span className="font-medium text-neutral-950">{g.room_name}</span>
-              <span className="font-mono text-xs text-neutral-600">
+              <span className="tabular-nums text-xs text-neutral-600">
                 {[g.classification, g.leaf, g.door_size].filter(Boolean).join(' · ')} · {g.door_qty} door
                 {g.door_qty === 1 ? '' : 's'}
               </span>

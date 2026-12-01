@@ -255,7 +255,7 @@ export function VersionsDiffDialog({
                   const isSelected = v.id === selectedVersionId
                   return (
                     <TableRow key={v.id}>
-                      <TableCell className="font-mono text-xs font-semibold">
+                      <TableCell className="tabular-nums text-xs font-semibold">
                         v{v.version_no}
                       </TableCell>
                       <TableCell>
@@ -315,7 +315,7 @@ export function VersionsDiffDialog({
                   <TableBody>
                     {(eventsQuery.data ?? []).map((ev) => (
                       <TableRow key={ev.id}>
-                        <TableCell className="font-mono text-xs">
+                        <TableCell className="tabular-nums text-xs">
                           v{versionNoById.get(ev.version_id) ?? '?'}
                         </TableCell>
                         <TableCell>
@@ -347,7 +347,7 @@ export function VersionsDiffDialog({
                   <select
                     value={baseId}
                     onChange={(e) => setBaseId(e.target.value)}
-                    className="h-8 border border-neutral-300 bg-white px-2 text-xs font-mono"
+                    className="h-8 border border-neutral-300 bg-white px-2 text-xs tabular-nums"
                   >
                     {sortedDesc.map((v) => (
                       <option key={v.id} value={v.id}>
@@ -380,7 +380,7 @@ export function VersionsDiffDialog({
                   <select
                     value={targetId}
                     onChange={(e) => setTargetId(e.target.value)}
-                    className="h-8 border border-neutral-300 bg-white px-2 text-xs font-mono"
+                    className="h-8 border border-neutral-300 bg-white px-2 text-xs tabular-nums"
                   >
                     {sortedDesc.map((v) => (
                       <option key={v.id} value={v.id}>
@@ -407,7 +407,7 @@ export function VersionsDiffDialog({
               </div>
             ) : diffData ? (
               <>
-                <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
                   <Badge variant="default">
                     +{diffData.summary.added} Added
                   </Badge>
@@ -452,14 +452,14 @@ export function VersionsDiffDialog({
                                 {l.kind}
                               </Badge>
                             </TableCell>
-                            <TableCell className="font-mono text-xs">{l.sku}</TableCell>
+                            <TableCell className="tabular-nums text-xs">{l.sku}</TableCell>
                             <TableCell className="text-xs">{l.description}</TableCell>
-                            <TableCell className="font-mono text-xs text-right">
+                            <TableCell className="tabular-nums text-xs text-right">
                               {l.kind === 'changed'
                                 ? `${l.beforeQty} → ${l.afterQty}`
                                 : l.afterQty ?? l.beforeQty ?? '—'}
                             </TableCell>
-                            <TableCell className="font-mono text-xs text-right">
+                            <TableCell className="tabular-nums text-xs text-right">
                               {l.kind === 'changed'
                                 ? `${formatCurrency(l.beforePrice)} → ${formatCurrency(l.afterPrice)}`
                                 : formatCurrency(

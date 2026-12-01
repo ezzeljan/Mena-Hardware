@@ -88,7 +88,7 @@ interface GroupRowsFragmentProps {
 }
 
 const CELL = 'border border-neutral-300 px-2 py-0.5'
-const NUM = 'text-right font-mono text-xs whitespace-nowrap'
+const NUM = 'text-right tabular-nums text-xs whitespace-nowrap'
 const dash = <span className="text-neutral-400">—</span>
 
 function GroupRowsFragment({
@@ -220,7 +220,7 @@ function GroupRowsFragment({
         <td className="border border-neutral-300 px-2 py-1 whitespace-nowrap font-normal text-neutral-700">
           {door ? door.doorTag : doorTag}
         </td>
-        <td className="border border-neutral-300 px-2 py-1 whitespace-nowrap font-mono">
+        <td className="border border-neutral-300 px-2 py-1 whitespace-nowrap tabular-nums">
           {group.door_size || ''}
         </td>
         <td className="border border-neutral-300 px-2 py-1 whitespace-nowrap">
@@ -234,24 +234,24 @@ function GroupRowsFragment({
         <td className="border border-neutral-300 px-2 py-1" />
         <td className="border border-neutral-300 px-2 py-1" />
         {/* As in the Excel export: the label in DESCRIPTION, only the number in QTY. */}
-        <td className="border border-neutral-300 px-2 py-1 text-right font-mono whitespace-nowrap">
+        <td className="border border-neutral-300 px-2 py-1 text-right tabular-nums whitespace-nowrap">
           DOOR QTY:
         </td>
-        <td className="border border-neutral-300 px-2 py-1 text-right font-mono bg-neutral-200/70 whitespace-nowrap">
+        <td className="border border-neutral-300 px-2 py-1 text-right tabular-nums bg-neutral-200/70 whitespace-nowrap">
           {door ? 1 : group.door_qty}
         </td>
         <td className="border border-neutral-300 px-2 py-1" />
-        <td className="border border-neutral-300 px-2 py-1 text-right font-mono whitespace-nowrap">
+        <td className="border border-neutral-300 px-2 py-1 text-right tabular-nums whitespace-nowrap">
           {formatCurrency(costPerDoor)}
         </td>
         <td className="border border-neutral-300 px-2 py-1" />
-        <td className="border border-neutral-300 px-2 py-1 text-right font-mono whitespace-nowrap">
+        <td className="border border-neutral-300 px-2 py-1 text-right tabular-nums whitespace-nowrap">
           {formatCurrency(pricePerDoor)}
         </td>
-        <td className="border border-neutral-300 px-2 py-1 text-right font-mono font-normal whitespace-nowrap">
+        <td className="border border-neutral-300 px-2 py-1 text-right tabular-nums font-normal whitespace-nowrap">
           {formatCurrency(pricePerDoor)}
         </td>
-        <td className="border border-neutral-300 px-2 py-1 text-right font-mono whitespace-nowrap bg-sky-100/70">
+        <td className="border border-neutral-300 px-2 py-1 text-right tabular-nums whitespace-nowrap bg-sky-100/70">
           {formatCurrency(doorQty * pricePerDoor)}
         </td>
         <td className="border border-neutral-300 px-2 py-1" />
@@ -361,7 +361,7 @@ function GroupRowsFragment({
               {renderEditableCell(
                 line,
                 0,
-                <span className="font-mono text-xs font-medium text-neutral-950 whitespace-nowrap">
+                <span className="tabular-nums text-xs font-medium text-neutral-950 whitespace-nowrap">
                   {line.sku || dash}
                 </span>,
                 false,
@@ -380,16 +380,16 @@ function GroupRowsFragment({
               )}
             </td>
             <td className={`border border-neutral-300 p-0 whitespace-nowrap ${addedBg}`}>
-              {renderEditableCell(line, 2, <span className="font-mono text-xs">{line.qty_per_door}</span>, true, rowKey)}
+              {renderEditableCell(line, 2, <span className="tabular-nums text-xs">{line.qty_per_door}</span>, true, rowKey)}
             </td>
             <td className={`border border-neutral-300 p-0 whitespace-nowrap ${noPriceBg}`}>
               {renderEditableCell(
                 line,
                 3,
                 cost === null ? (
-                  <span className="font-mono text-xs text-neutral-400">—</span>
+                  <span className="tabular-nums text-xs text-neutral-400">—</span>
                 ) : (
-                  <span className="font-mono text-xs">{formatCurrency(cost)}</span>
+                  <span className="tabular-nums text-xs">{formatCurrency(cost)}</span>
                 ),
                 true,
                 rowKey,
@@ -406,7 +406,7 @@ function GroupRowsFragment({
             </td>
             <td className={CELL} />
             <td className={CELL} />
-            <td className={`${CELL} text-center font-mono text-xs text-neutral-900`}>
+            <td className={`${CELL} text-center tabular-nums text-xs text-neutral-900`}>
               {qty * doorQty}
             </td>
             <td className="border border-neutral-300 p-0 whitespace-nowrap">
