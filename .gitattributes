@@ -1,0 +1,9 @@
+# Text files are stored with LF in git whatever each machine's settings,
+# so a file saved with CRLF on Windows doesn't show every line as changed.
+* text=auto
+
+*.xlsx binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
