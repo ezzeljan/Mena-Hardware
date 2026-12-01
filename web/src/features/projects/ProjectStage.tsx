@@ -6,12 +6,12 @@ import { supabase } from '@/lib/supabase'
 import type { ProjectStage } from '@/types/database'
 import { AwardProjectDialog, type AwardChoice } from '@/features/projects/AwardProjectDialog'
 
-export const PROJECT_STAGES: { value: ProjectStage; label: string }[] = [
+const PROJECT_STAGES: { value: ProjectStage; label: string }[] = [
   { value: 'tender', label: 'Tender' },
   { value: 'awarded', label: 'Awarded' },
 ]
 
-export const STAGE_LABEL: Record<ProjectStage, string> = {
+const STAGE_LABEL: Record<ProjectStage, string> = {
   tender: 'Tender',
   awarded: 'Awarded',
 }
@@ -44,7 +44,7 @@ export function StageBadge({ stage }: { stage: ProjectStage }) {
  * Awarding needs the winning quote and supplier (migration 021); back to
  * Tender clears them.
  */
-export function useUpdateProjectStage() {
+function useUpdateProjectStage() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({

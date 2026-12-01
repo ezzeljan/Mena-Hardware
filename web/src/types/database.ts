@@ -1,6 +1,6 @@
 export type UserRole = 'admin' | 'estimator' | 'pm' | 'viewer'
 
-export type LeafType = 'SINGLE' | 'DOUBLE' | 'CAVITY SINGLE' | 'CAVITY DOUBLE' | 'TRIPLE' | ''
+type LeafType = 'SINGLE' | 'DOUBLE' | 'CAVITY SINGLE' | 'CAVITY DOUBLE' | 'TRIPLE' | ''
 
 export interface Profile {
   id: string
@@ -73,6 +73,8 @@ export interface StandardSetLine {
   description: string
   qty: number
   unit_price: number | null
+  /** The generic item the line stands for (migration 027); null when it names a part. */
+  generic_id?: string | null
   created_at: string
   updated_at: string
 }
@@ -95,8 +97,8 @@ export type VersionStatus =
   | 'approved'
   | 'changes_requested'
   | 'superseded'
-export type MatchStatus = 'auto' | 'confirmed' | 'manual' | 'unmatched'
-export type LineOrigin = 'set' | 'added' | 'edited'
+type MatchStatus = 'auto' | 'confirmed' | 'manual' | 'unmatched'
+type LineOrigin = 'set' | 'added' | 'edited'
 export type ApprovalAction = 'submit' | 'approve' | 'reject'
 
 /** Project stage (migration 017). */
@@ -119,29 +121,6 @@ export interface Project {
   assigned_pm: string | null
   created_at: string
   updated_at: string
-}
-
-export interface QuotationUpload {
-  id: string
-  project_id: string
-  storage_path: string
-  original_filename: string
-  uploaded_by: string
-  parse_report: Record<string, unknown>
-  created_at: string
-}
-
-export interface QuotationDoor {
-  id: string
-  upload_id: string
-  door_ref: string
-  room_name: string
-  classification: string
-  leaf: string
-  door_size: string
-  qty: number
-  source_row: number
-  created_at: string
 }
 
 /** A builder's hardware quote in a project (migration 021). */
@@ -202,7 +181,7 @@ export interface DoorGroup {
   updated_at: string
 }
 
-export interface MergedFromPart {
+interface MergedFromPart {
   group_key: string
   room_name: string
   door_qty: number
@@ -225,11 +204,13 @@ export interface ProjectLine {
   mhqt_remarks?: string
   /** Why the estimator should check this line ('' when nothing to check; migration 024). */
   review_flag?: string
+  /** Manufacturer chosen in the grid (migration 029); a line with a part shows the part's supplier. */
+  supplier_id?: string | null
   created_at: string
   updated_at: string
 }
 
-export type NotificationKind =
+type NotificationKind =
   | 'assigned_estimator'
   | 'assigned_pm'
   | 'submitted'

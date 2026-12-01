@@ -7,8 +7,8 @@ export function initialsFor(name: string | null | undefined, email?: string | nu
   return source.slice(0, 2).toUpperCase()
 }
 
-export const AVATAR_SIZE_PX = 256
-export const AVATAR_MAX_UPLOAD_BYTES = 10 * 1024 * 1024 // before resizing
+const AVATAR_SIZE_PX = 256
+const AVATAR_MAX_UPLOAD_BYTES = 10 * 1024 * 1024 // before resizing
 
 /**
  * Crops an image file to a centred square and scales it to 256x256, returning

@@ -25,7 +25,7 @@ export interface ActivityLine extends SizingLine {
   review_flag?: string
 }
 
-export interface ActivityDoor {
+interface ActivityDoor {
   activities: DoorActivities
   leaf: string | null
   comments: string
@@ -47,7 +47,7 @@ const byLegend = (active: SizingPart[], legend: string) =>
 const byDescription = (active: SizingPart[], re: RegExp) => active.find((p) => re.test(p.description))
 const isCavity = (d: ActivityDoor) => /CAVITY/i.test(d.leaf ?? '')
 
-export const ACTIVITY_RULES: ActivityRule[] = [
+const ACTIVITY_RULES: ActivityRule[] = [
   {
     key: 'stop',
     is: (l, d) => /^DS\d*B?$/.test(l) || /door\s*stop/i.test(d),
@@ -99,7 +99,7 @@ export const ACTIVITY_RULES: ActivityRule[] = [
   },
 ]
 
-export interface ActivityResult<L> {
+interface ActivityResult<L> {
   lines: L[]
   notes: string[]
 }

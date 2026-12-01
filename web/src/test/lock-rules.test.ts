@@ -86,7 +86,7 @@ describe('lock rules', () => {
     expect(skus(r.lines)).toEqual(['MMHINGE', 'B0163SSS', '6250SSS'])
     const flagged = r.lines.filter((l) => l.review_flag).map((l) => l.sku)
     expect(flagged).toEqual(['B0163SSS', '6250SSS'])
-    expect(r.lines[1].review_flag).toBe('LOCK PREP 15 means non-lockable, but the Lock column says YES — check the lock')
+    expect(r.lines[1].review_flag).toBe('LOCK PREP 15 means non-lockable, but the Builder Schedule says YES')
   })
 
   it('30: follows the Lock column and flags the lock lines', () => {

@@ -1,8 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Flag, MessageSquare, Plus, Trash2, Split } from 'lucide-react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, ChevronDown, Flag, MessageSquare, Plus, Trash2, Split } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import type { DoorGroup, ProjectLine } from '@/types/database'
-import { groupKeyHardware } from '@/features/projects/groupKey'
+import { DoorGroupPopover } from '@/features/projects/DoorGroupPopover'
+import type { GroupQuoteInfo } from '@/features/projects/groupQuoteInfo'
+import type { DoorOfGroup } from '@/features/projects/doorView'
 import { Button } from '@/components/ui/button'
 
 /** Editable grid columns: 0 sku, 1 description, 2 qty_per_door, 3 unit cost, 4 MHQT remarks. */
@@ -35,6 +37,7 @@ export const GRID_COLUMNS: { label: string; align?: 'right' | 'center' }[] = [
 
 /** Supplier of a line, from its Parts Library part. */
 export interface LineSupplier {
+  id: string
   name: string
   ownerSupplied: boolean
   /** LEGEND column: the part's legend, else "MM" for owner-supplied parts. */
@@ -46,11 +49,18 @@ export interface LineSupplier {
 /** One door group in the hardware grid: its header row and its line rows. */
 interface GroupRowsFragmentProps {
   group: DoorGroup
+  /** Individual-doors view: this door of the group (door qty 1, its room). */
+  door?: DoorOfGroup
+  /** The block's key in the grid: the door's key, else the group's id (cells are "<line id>@<block key>"). */
+  blockKey?: string
   doorTag: string
   groupLines: ProjectLine[]
   markupFactor: number
   editable: boolean
   supplierOf: (line: ProjectLine) => LineSupplier | null
+  /** MANUFACTURER choices (every supplier) and the change handler (editable drafts). */
+  suppliers?: Array<{ id: string; name: string }>
+  onChangeSupplier?: (line: ProjectLine, supplierId: string | null) => void
   /** PM comments on this door group. */
   commentCount: number
   onOpenComments?: () => void
@@ -60,7 +70,8 @@ interface GroupRowsFragmentProps {
     line: ProjectLine,
     col: EditableCol,
     display: ReactNode,
-    alignRight?: boolean,
+    alignRight: boolean,
+    rowKey: string,
   ) => ReactNode
   onAddLine: () => void
   onDeleteLine: (line: ProjectLine) => void
@@ -72,19 +83,25 @@ interface GroupRowsFragmentProps {
   onToggleSelect?: () => void
   /** The group was merged: split it back into the groups it was made from. */
   onUnmerge?: () => void
+  /** What the quotation said about the group (the room name's popover); null when not kept. */
+  quoteInfo?: GroupQuoteInfo | null
 }
 
 const CELL = 'border border-neutral-300 px-2 py-0.5'
 const NUM = 'text-right font-mono text-xs whitespace-nowrap'
 const dash = <span className="text-neutral-400">—</span>
 
-export function GroupRowsFragment({
+function GroupRowsFragment({
   group,
+  door,
+  blockKey = door?.key ?? group.id,
   doorTag,
   groupLines,
   markupFactor,
   editable,
   supplierOf,
+  suppliers = [],
+  onChangeSupplier,
   commentCount,
   onOpenComments,
   highlighted = false,
@@ -96,8 +113,12 @@ export function GroupRowsFragment({
   selected = false,
   onToggleSelect,
   onUnmerge,
+  quoteInfo = null,
 }: GroupRowsFragmentProps) {
   const rowRef = useRef<HTMLTableRowElement | null>(null)
+  const roomRef = useRef<HTMLButtonElement | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const flaggedCount = groupLines.filter((l) => l.review_flag?.trim()).length
 
   useEffect(() => {
     if (highlighted) rowRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -105,7 +126,8 @@ export function GroupRowsFragment({
 
   // Template formulas: Cost Door = QTY × Cost; Price = Cost × (1 + markup);
   // Price Door = QTY × Price; per door type = Σ Price Door; overall = door qty × that.
-  const doorQty = Number(group.door_qty)
+  const doorQty = door ? 1 : Number(group.door_qty)
+  const roomName = door?.roomName ?? group.room_name
   const costPerDoor = groupLines.reduce(
     (sum, l) => (l.unit_price === null ? sum : sum + Number(l.qty_per_door) * Number(l.unit_price)),
     0,
@@ -120,21 +142,56 @@ export function GroupRowsFragment({
         className={`font-semibold text-neutral-950 transition-colors ${highlighted ? 'bg-amber-100' : 'bg-neutral-100'
           }`}
         data-group-id={group.id}
+        data-door-key={door?.key}
       >
         <td className="border border-neutral-300 px-2 py-1 whitespace-nowrap">
           <span className="inline-flex items-center gap-2">
-            {onToggleSelect && (
+            {onToggleSelect && !door && (
               <input
                 type="checkbox"
                 className="h-3.5 w-3.5 accent-neutral-950"
                 checked={selected}
                 onChange={onToggleSelect}
-                aria-label={`Select ${group.room_name} to merge`}
+                aria-label={`Select ${roomName} to merge`}
                 title="Select to merge with other door groups"
               />
             )}
-            {group.room_name}
-            {onUnmerge && (
+            {/* The quotation's details, flagged lines and the import's notes. */}
+            <button
+              ref={roomRef}
+              type="button"
+              onClick={() => setDetailsOpen((o) => !o)}
+              className="underline decoration-neutral-400 decoration-dotted underline-offset-2 hover:decoration-neutral-950"
+              aria-expanded={detailsOpen}
+              aria-haspopup="dialog"
+              title="Show what the quotation says, flagged lines and suggestions"
+            >
+              {roomName}
+            </button>
+            {door && door.total > 1 && (
+              <span className="text-[10px] font-normal text-neutral-500" data-testid="door-of-group">
+                door {door.index} of {door.total}
+              </span>
+            )}
+            {flaggedCount > 0 && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded-full bg-orange-100 px-1.5 py-px text-[10px] font-semibold text-orange-700"
+                title={`${flaggedCount} line${flaggedCount === 1 ? '' : 's'} flagged for review`}
+              >
+                <Flag className="h-2.5 w-2.5" aria-hidden="true" />
+                {flaggedCount}
+              </span>
+            )}
+            {detailsOpen && roomRef.current && (
+              <DoorGroupPopover
+                group={group}
+                info={quoteInfo}
+                lines={groupLines}
+                anchor={roomRef.current}
+                onClose={() => setDetailsOpen(false)}
+              />
+            )}
+            {onUnmerge && !door && (
               <button
                 type="button"
                 onClick={onUnmerge}
@@ -151,7 +208,7 @@ export function GroupRowsFragment({
                 type="button"
                 onClick={onOpenComments}
                 className="inline-flex items-center gap-0.5 rounded-full bg-neutral-950 px-1.5 py-px text-[10px] font-semibold text-white hover:bg-neutral-700"
-                aria-label={`${commentCount} PM comment${commentCount === 1 ? '' : 's'} on ${group.room_name}`}
+                aria-label={`${commentCount} PM comment${commentCount === 1 ? '' : 's'} on ${roomName}`}
                 title="Show PM comments"
               >
                 <MessageSquare className="h-2.5 w-2.5" />
@@ -161,7 +218,7 @@ export function GroupRowsFragment({
           </span>
         </td>
         <td className="border border-neutral-300 px-2 py-1 whitespace-nowrap font-normal text-neutral-700">
-          {doorTag}
+          {door ? door.doorTag : doorTag}
         </td>
         <td className="border border-neutral-300 px-2 py-1 whitespace-nowrap font-mono">
           {group.door_size || ''}
@@ -172,13 +229,8 @@ export function GroupRowsFragment({
         <td className="border border-neutral-300 px-2 py-1 whitespace-nowrap">
           {group.leaf || ''}
         </td>
-        {/* The hardware every door in the group has (from the quotation's hardware columns). */}
-        <td
-          className="border border-neutral-300 px-2 py-1 text-[11px] font-normal text-neutral-600"
-          title={groupKeyHardware(group.group_key) ? 'Hardware from the quotation' : undefined}
-        >
-          {groupKeyHardware(group.group_key)}
-        </td>
+        {/* LEGEND: only the parts' legends (the quotation's hardware is in the room name's popover). */}
+        <td className="border border-neutral-300 px-2 py-1" />
         <td className="border border-neutral-300 px-2 py-1" />
         <td className="border border-neutral-300 px-2 py-1" />
         {/* As in the Excel export: the label in DESCRIPTION, only the number in QTY. */}
@@ -186,7 +238,7 @@ export function GroupRowsFragment({
           DOOR QTY:
         </td>
         <td className="border border-neutral-300 px-2 py-1 text-right font-mono bg-neutral-200/70 whitespace-nowrap">
-          {group.door_qty}
+          {door ? 1 : group.door_qty}
         </td>
         <td className="border border-neutral-300 px-2 py-1" />
         <td className="border border-neutral-300 px-2 py-1 text-right font-mono whitespace-nowrap">
@@ -232,7 +284,7 @@ export function GroupRowsFragment({
         const noPriceBg = cost === null ? 'bg-amber-50' : addedBg
 
         const flag = line.review_flag?.trim() ?? ''
-
+        const rowKey = `${line.id}@${blockKey}`
         return (
           <tr
             key={line.id}
@@ -267,7 +319,34 @@ export function GroupRowsFragment({
               {maker?.legend ?? ''}
             </td>
             <td className={`${CELL} text-xs text-neutral-700 whitespace-nowrap ${addedBg}`}>
-              {maker?.name ?? ''}
+              {editable && onChangeSupplier ? (
+                // Any supplier; the part swaps to that supplier's equivalent.
+                // The name as text (so the cell fits it and the "Other supplier"
+                // tag), with the dropdown laid over it, invisible.
+                <span className="group/maker relative inline-flex items-center gap-1 rounded-sm px-1 -mx-1 py-0.5 hover:bg-neutral-100 focus-within:bg-white focus-within:ring-1 focus-within:ring-neutral-950">
+                  <span className={maker ? '' : 'text-neutral-400'}>{maker?.name ?? '—'}</span>
+                  <ChevronDown
+                    className="h-3 w-3 shrink-0 text-neutral-400 group-hover/maker:text-neutral-700"
+                    aria-hidden="true"
+                  />
+                  <select
+                    aria-label={`Manufacturer of ${line.sku || line.description || 'this line'}`}
+                    value={maker?.id ?? ''}
+                    onChange={(e) => onChangeSupplier(line, e.target.value || null)}
+                    className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
+                    data-testid="manufacturer-select"
+                  >
+                    <option value="">—</option>
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              ) : (
+                maker?.name ?? ''
+              )}
               {maker?.other && (
                 <span
                   className="ml-1.5 rounded border border-amber-300 bg-amber-50 px-1 py-px text-[10px] font-semibold uppercase text-amber-800"
@@ -285,6 +364,8 @@ export function GroupRowsFragment({
                 <span className="font-mono text-xs font-medium text-neutral-950 whitespace-nowrap">
                   {line.sku || dash}
                 </span>,
+                false,
+                rowKey,
               )}
             </td>
             <td className={`border border-neutral-300 p-0 whitespace-nowrap ${addedBg}`}>
@@ -294,10 +375,12 @@ export function GroupRowsFragment({
                 <span className="text-xs text-neutral-900 whitespace-nowrap">
                   {line.description || dash}
                 </span>,
+                false,
+                rowKey,
               )}
             </td>
             <td className={`border border-neutral-300 p-0 whitespace-nowrap ${addedBg}`}>
-              {renderEditableCell(line, 2, <span className="font-mono text-xs">{line.qty_per_door}</span>, true)}
+              {renderEditableCell(line, 2, <span className="font-mono text-xs">{line.qty_per_door}</span>, true, rowKey)}
             </td>
             <td className={`border border-neutral-300 p-0 whitespace-nowrap ${noPriceBg}`}>
               {renderEditableCell(
@@ -309,6 +392,7 @@ export function GroupRowsFragment({
                   <span className="font-mono text-xs">{formatCurrency(cost)}</span>
                 ),
                 true,
+                rowKey,
               )}
             </td>
             <td className={`${CELL} ${NUM} text-neutral-900 ${noPriceBg}`}>
@@ -335,6 +419,8 @@ export function GroupRowsFragment({
                 >
                   {line.mhqt_remarks || ''}
                 </span>,
+                false,
+                rowKey,
               )}
             </td>
             {editable && (
@@ -381,3 +467,152 @@ export function GroupRowsFragment({
     </>
   )
 }
+
+// One IntersectionObserver per scroll box for all the placeholders in it
+// (hundreds of them in the doors view).
+const watchers = new Map<Element | null, { io: IntersectionObserver; near: Map<Element, () => void> }>()
+function watchNear(root: Element | null, el: Element, onNear: () => void): () => void {
+  let w = watchers.get(root)
+  if (!w) {
+    const near = new Map<Element, () => void>()
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue
+          const fn = near.get(e.target)
+          near.delete(e.target)
+          io.unobserve(e.target)
+          fn?.()
+        }
+      },
+      { root, rootMargin: '1200px 0px' },
+    )
+    w = { io, near }
+    watchers.set(root, w)
+  }
+  const watcher = w
+  watcher.near.set(el, onNear)
+  watcher.io.observe(el)
+  return () => {
+    watcher.near.delete(el)
+    watcher.io.unobserve(el)
+    if (watcher.near.size === 0) {
+      watcher.io.disconnect()
+      watchers.delete(root)
+    }
+  }
+}
+
+/** What the grid's blocks call back into (kept in a ref, so blocks don't redraw when it changes). */
+export interface GridBlockApi {
+  supplierOf: (line: ProjectLine) => LineSupplier | null
+  suppliers: Array<{ id: string; name: string }>
+  renderEditableCell: GroupRowsFragmentProps['renderEditableCell']
+  onChangeSupplier: (line: ProjectLine, supplierId: string | null, door?: DoorOfGroup) => void
+  onAddLine: (group: DoorGroup, door?: DoorOfGroup) => void
+  onDeleteLine: (line: ProjectLine, door?: DoorOfGroup) => void
+  onClearFlag: (line: ProjectLine) => void
+  onMoveLine: (groupId: string, line: ProjectLine, dir: -1 | 1) => void
+  onToggleSelect: (groupId: string) => void
+  onUnmerge: (group: DoorGroup) => void
+  onOpenComments?: (groupId: string) => void
+}
+
+interface GridBlockProps {
+  api: { current: GridBlockApi }
+  group: DoorGroup
+  door?: DoorOfGroup
+  doorTag: string
+  groupLines: ProjectLine[]
+  markupFactor: number
+  editable: boolean
+  commentCount: number
+  highlighted: boolean
+  selected: boolean
+  quoteInfo: GroupQuoteInfo | null
+  /** The focused / edited cell when it's in this block ('' otherwise): the block redraws when it changes. */
+  activeCell: string
+  /** Changes when what the api reads changes (parts, suppliers, the search scope). */
+  renderToken: string
+  /** Drawn only once scrolled near (a big quote has thousands of rows, more by door). */
+  lazy?: boolean
+  /** The scroll box it's near (null until it's on screen: the placeholder waits). */
+  lazyRoot?: HTMLElement | null
+  columns: number
+}
+
+/**
+ * One block of the grid (a door group, or one door of it) in its own <tbody>.
+ * Memoized: an edit or a focus move redraws only the blocks it touches, not
+ * every row of the grid. With `lazyRoot`, a placeholder of about the same
+ * height stands in until the block is scrolled near.
+ */
+export const GridBlock = memo(function GridBlock({
+  api,
+  group,
+  door,
+  doorTag,
+  groupLines,
+  markupFactor,
+  editable,
+  commentCount,
+  highlighted,
+  selected,
+  quoteInfo,
+  lazy = false,
+  lazyRoot = null,
+  columns,
+}: GridBlockProps) {
+  const placeholderRef = useRef<HTMLTableSectionElement | null>(null)
+  const [shown, setShown] = useState(!lazy)
+  useEffect(() => {
+    // Drawn to be highlighted (from the comments drawer): stays drawn after.
+    if (highlighted && !shown) setShown(true)
+    if (shown || highlighted || !lazyRoot) return
+    const el = placeholderRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShown(true)
+      return
+    }
+    return watchNear(lazyRoot, el, () => setShown(true))
+  }, [shown, highlighted, lazyRoot])
+
+  if (!shown && !highlighted) {
+    return (
+      <tbody ref={placeholderRef} aria-hidden="true" data-testid="grid-block-placeholder">
+        <tr>
+          <td colSpan={columns} style={{ height: (groupLines.length + 1) * 27 }} />
+        </tr>
+      </tbody>
+    )
+  }
+
+  const a = api.current
+  return (
+    <tbody data-testid={door ? 'door-block' : 'group-block'}>
+      <GroupRowsFragment
+        group={group}
+        door={door}
+        doorTag={doorTag}
+        groupLines={groupLines}
+        markupFactor={markupFactor}
+        supplierOf={(l) => api.current.supplierOf(l)}
+        suppliers={a.suppliers}
+        onChangeSupplier={(line, supplierId) => api.current.onChangeSupplier(line, supplierId, door)}
+        editable={editable}
+        commentCount={commentCount}
+        onOpenComments={a.onOpenComments ? () => api.current.onOpenComments?.(group.id) : undefined}
+        highlighted={highlighted}
+        renderEditableCell={(...args) => api.current.renderEditableCell(...args)}
+        onAddLine={() => api.current.onAddLine(group, door)}
+        onDeleteLine={(line) => api.current.onDeleteLine(line, door)}
+        onClearFlag={(line) => api.current.onClearFlag(line)}
+        onMoveLine={(line, dir) => api.current.onMoveLine(group.id, line, dir)}
+        selected={selected}
+        onToggleSelect={editable ? () => api.current.onToggleSelect(group.id) : undefined}
+        onUnmerge={editable && (group.merged_from?.length ?? 0) >= 2 ? () => api.current.onUnmerge(group) : undefined}
+        quoteInfo={quoteInfo}
+      />
+    </tbody>
+  )
+})

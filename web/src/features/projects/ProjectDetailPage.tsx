@@ -23,7 +23,6 @@ import { ProjectActivityPanel } from '@/features/projects/ProjectActivityPanel'
 import { StageBadge, StageSelect } from '@/features/projects/ProjectStage'
 import { ProjectTeamPanel } from '@/features/projects/ProjectTeamPanel'
 import { HardwareQuotesPanel } from '@/features/projects/HardwareQuotesPanel'
-import { QuotationUploadsPanel } from '@/features/projects/QuotationUploadsPanel'
 import { NewQuoteDialog } from '@/features/projects/NewQuoteDialog'
 import { useSupplierOptions } from '@/features/projects/useSuppliers'
 import { deleteProjectWithStorage } from '@/features/projects/deleteProject'
@@ -337,8 +336,6 @@ export function ProjectDetailPage() {
 
         <ProjectActivityPanel projectId={project.id} className="lg:col-span-2 xl:col-span-1" />
       </div>
-
-      <QuotationUploadsPanel quotes={quotes} />
 
       <NewQuoteDialog
         open={newQuoteOpen}

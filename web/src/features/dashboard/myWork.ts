@@ -14,7 +14,7 @@ export interface WorkProject extends Pick<
   project_estimators?: { estimator_id: string }[]
 }
 
-export interface WorkItem {
+interface WorkItem {
   /** Unique within a section: the quote id, or the project id for project-level items. */
   key: string
   projectId: string

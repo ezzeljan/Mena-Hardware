@@ -47,7 +47,7 @@ export function isRedRgb(rgb: string): boolean {
 }
 
 /** Is this RGB blue? */
-export function isBlueRgb(rgb: string): boolean {
+function isBlueRgb(rgb: string): boolean {
   if (!/^[0-9A-Fa-f]{6}$/.test(rgb)) return false
   const { hue, sat } = hueSat(rgb)
   return sat >= 0.3 && hue >= 185 && hue <= 260

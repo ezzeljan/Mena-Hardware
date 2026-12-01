@@ -8,7 +8,7 @@
  */
 import type { DoorGroup, ProjectLine } from '@/types/database'
 
-export interface UncommonLine {
+interface UncommonLine {
   /** sheet + SKU + qty: the same hardware in several groups is one choice. */
   key: string
   sheetId: string

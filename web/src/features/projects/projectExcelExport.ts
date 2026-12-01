@@ -2,6 +2,8 @@ import type ExcelJS from 'exceljs'
 import { loadExcelJS } from '@/lib/loadExcelJS'
 import type { DoorGroup, Part, ProjectLine, ProjectVersion } from '@/types/database'
 import { DELIVERY_PER_DOOR } from '@/features/projects/pricing'
+import { doorsOf } from '@/features/projects/doorView'
+import { DEFAULT_EXPORT_TITLE } from '@/features/projects/exportTitle'
 
 /**
  * Excel export in the layout of Mena's final "NOVAS Template":
@@ -11,15 +13,14 @@ import { DELIVERY_PER_DOOR } from '@/features/projects/pricing'
  *             Cost Door | Price | Price Door | HW Price per Door Type |
  *             Overall HW Price per Typical Door | Total Items per Typical Door |
  *             MHQT REMARKS (from each line's remarks in the grid)
- *   then      one grey "DOOR QTY:" row per door group followed by its lines.
+ *   then      one grey "DOOR QTY:" row per door group followed by its lines
+ *             (byDoor: one per door, door qty 1, the door's room).
  * With supplier sheets, the workbook has one worksheet per sheet (same layout,
  * that sheet's lines and totals), named after the sheet.
  */
 
-/** Default sheet title (row 1); editable in the export dialog. */
-export const DEFAULT_EXPORT_TITLE = 'NOVAS HARDWARE - SATIN STAINLESS STEEL'
 
-export interface ProjectExportInput {
+interface ProjectExportInput {
   /** Used for the file name, e.g. "SV002 — McLaren St". */
   projectName: string
   /** Row 2 "Project: ..." — the project name without the reference no. Defaults to projectName. */
@@ -40,6 +41,10 @@ export interface ProjectExportInput {
   fileSuffix?: string
   /** Library parts, for each line's supplier (matched by part id, else SKU). */
   parts?: Pick<Part, 'id' | 'sku' | 'suppliers' | 'legend'>[]
+  /** Suppliers, for a line's chosen manufacturer when it has no part (migration 029). */
+  suppliers?: Array<{ id: string; name: string; is_owner_supplied: boolean }>
+  /** One block per door (door qty 1) instead of per door group. Totals are the same. */
+  byDoor?: boolean
 }
 
 // Number formats and colours copied from the Mena "NOVAS Template" workbook.
@@ -139,6 +144,8 @@ export async function buildProjectExportWorkbook({
   lines,
   sheets,
   parts = [],
+  suppliers = [],
+  byDoor = false,
 }: ProjectExportInput): Promise<ArrayBuffer> {
   const ExcelJSLib = await loadExcelJS()
   const wb = new ExcelJSLib.Workbook()
@@ -165,8 +172,11 @@ export async function buildProjectExportWorkbook({
     // Supplier per line: from its library part (by id, else by SKU).
     const partById = new Map(parts.map((p) => [p.id, p]))
     const partBySku = new Map(parts.map((p) => [p.sku.trim().toUpperCase(), p]))
+    // As in the grid: the line's part; else (no manufacturer chosen) the part with its SKU.
     const partOf = (line: ProjectLine) =>
-      (line.part_id ? partById.get(line.part_id) : undefined) ?? partBySku.get(line.sku.trim().toUpperCase())
+      (line.part_id ? partById.get(line.part_id) : undefined) ??
+      (line.supplier_id ? undefined : partBySku.get(line.sku.trim().toUpperCase()))
+    const supplierById = new Map(suppliers.map((s) => [s.id, s]))
 
     const linesByGroup = new Map<string, ProjectLine[]>()
     for (const g of groups) linesByGroup.set(g.id, [])
@@ -238,9 +248,15 @@ export async function buildProjectExportWorkbook({
     let noPriceCount = 0
     let grandTotal = 0 // Σ door qty × price per door (with markup)
 
-    for (const group of groups) {
+    // The blocks: each group, or each door of each group.
+    const blocks = groups.flatMap((group) =>
+      byDoor
+        ? doorsOf(group, doorTagOf(group)).map((d) => ({ group, doorQty: 1, room: d.roomName, tag: d.doorTag }))
+        : [{ group, doorQty: Number(group.door_qty), room: group.room_name, tag: doorTagOf(group) }],
+    )
+
+    for (const { group, doorQty, room, tag } of blocks) {
       const groupLines = linesByGroup.get(group.id) ?? []
-      const doorQty = Number(group.door_qty)
       const g = currentRow++
       const first = currentRow
       const last = first + groupLines.length - 1
@@ -253,8 +269,8 @@ export async function buildProjectExportWorkbook({
       grandTotal += doorQty * pricePerDoor
 
       const gRow = ws.getRow(g)
-      gRow.getCell(1).value = group.room_name
-      gRow.getCell(2).value = doorTagOf(group)
+      gRow.getCell(1).value = room
+      gRow.getCell(2).value = tag
       gRow.getCell(3).value = doorTypeLabel(group)
       gRow.getCell(4).value = 'DOOR QTY:'
       gRow.getCell(5).value = doorQty
@@ -277,8 +293,10 @@ export async function buildProjectExportWorkbook({
         const r = currentRow++
         const row = ws.getRow(r)
         const part = partOf(line)
-        const supplier = part?.suppliers?.name ?? ''
-        const ownerSupplied = part?.suppliers?.is_owner_supplied ?? false
+        // MANUFACTURER: the part's supplier, else the one chosen for the line.
+        const maker = part?.suppliers ?? (line.supplier_id ? supplierById.get(line.supplier_id) : undefined)
+        const supplier = maker?.name ?? ''
+        const ownerSupplied = maker?.is_owner_supplied ?? false
         const qty = Number(line.qty_per_door)
         const hasPrice = line.unit_price !== null
         const cost = hasPrice ? Number(line.unit_price) : null

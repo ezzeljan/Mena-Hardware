@@ -1,6 +1,6 @@
 import type { DoorGroup, StandardSet } from '@/types/database'
 
-export interface MatchCandidate {
+interface MatchCandidate {
   set: StandardSet
   score: number
   reason: string
@@ -28,7 +28,7 @@ export const AUTO_MATCH_THRESHOLD = 0.72
  * When no set of the door's own leaf type has a matching room, sets of these
  * leaf types are offered instead, scored lower so they always need a look.
  */
-export const LEAF_FALLBACKS: Record<string, string[]> = {
+const LEAF_FALLBACKS: Record<string, string[]> = {
   'CAVITY DOUBLE': ['CAVITY SINGLE'],
   'CAVITY SINGLE': ['CAVITY DOUBLE'],
   TRIPLE: ['DOUBLE'],
@@ -118,7 +118,7 @@ export function normalizeClass(raw: string | null | undefined): string {
   return s
 }
 
-export function normalizeLeafType(raw: string | null | undefined): string {
+function normalizeLeafType(raw: string | null | undefined): string {
   return (raw ?? '').trim().toUpperCase().replace(/\s+/g, ' ')
 }
 

@@ -20,13 +20,7 @@ import { computeVersionDiff } from '@/features/projects/versionDiff'
 import { canReviseFrom, createNewDraftRevision } from '@/features/projects/versionActions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { SideDrawer } from '@/components/ui/side-drawer'
 import {
   Table,
   TableBody,
@@ -182,17 +176,17 @@ export function VersionsDiffDialog({
   const versionNoById = new Map(versions.map((v) => [v.id, v.version_no]))
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <GitBranch className="h-4 w-4" />
-            <span>Versions &amp; Diff</span>
-          </DialogTitle>
-          <DialogDescription>
-            Switch between versions, create a new draft revision, or compare changes between two versions.
-          </DialogDescription>
-        </DialogHeader>
+    // A right drawer like the comments (not a modal): the grid stays in view.
+    <SideDrawer
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={<GitBranch className="h-4 w-4" />}
+      title="Versions & Diff"
+      description="Switch between versions, create a new draft revision, or compare changes between two versions."
+      width="max-w-3xl"
+      testId="versions-drawer"
+    >
+      <div className="space-y-4">
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
           <div className="flex items-center gap-2">
@@ -496,7 +490,7 @@ export function VersionsDiffDialog({
             ) : null}
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+      </div>
+    </SideDrawer>
   )
 }

@@ -21,7 +21,7 @@
 import { toPartIndex, type PartIndex, type SizingPart } from './doorSizing'
 import type { ActivityLine } from './activityRules'
 
-export type LockKind =
+type LockKind =
   | 'lock'
   | 'rimlock'
   | 'cylinder'
@@ -55,7 +55,7 @@ export interface LockDoor {
   room: string
 }
 
-export type LockNeed = 'lockable' | 'nonlockable'
+type LockNeed = 'lockable' | 'nonlockable'
 
 const tokens = (hardware: string) => hardware.split(' · ')
 const hasLockColumn = (hardware: string) => tokens(hardware).some((t) => t === 'Lock' || t.startsWith('Lock: '))
@@ -73,7 +73,7 @@ export function lockNeedOf(door: LockDoor): { need: LockNeed | null; sure: boole
   return { need: null, sure: false, prep }
 }
 
-export interface LockResult<L> {
+interface LockResult<L> {
   lines: L[]
   notes: string[]
 }
@@ -169,7 +169,7 @@ export function applyLockRules<L extends ActivityLine>(
   if (!sure) {
     flag = `${label}: meaning not confirmed yet — ${need === 'lockable' ? 'lockable (Lock column)' : 'non-lockable (Latch column)'}; check the lock`
   } else if (need === 'nonlockable' && hasLockColumn(door.hardware)) {
-    flag = `${label} means non-lockable, but the Lock column says ${tokens(door.hardware).find((t) => t === 'Lock' || t.startsWith('Lock: '))?.replace(/^Lock(: )?/, '') || 'YES'} — check the lock`
+    flag = `${label} means non-lockable, but the Builder Schedule says ${tokens(door.hardware).find((t) => t === 'Lock' || t.startsWith('Lock: '))?.replace(/^Lock(: )?/, '') || 'YES'}`
   }
   if (flag) {
     out = out.map((l) => (kind(l) ? { ...l, review_flag: flag } : l))
