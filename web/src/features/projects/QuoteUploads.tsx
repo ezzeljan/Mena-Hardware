@@ -19,7 +19,7 @@ interface UploadRow {
 
 type StoredDoor = DoorRecord & { upload_id: string }
 
-export interface QuoteUploadItem {
+interface QuoteUploadItem {
   upload: UploadRow
   doorQty: number
   variationQty: number
@@ -35,7 +35,7 @@ const when = (iso: string) =>
  * upload before it. A quote's uploads are the ones its versions were imported
  * from (a version copied from another keeps its upload).
  */
-export function useQuoteUploads(versions: ProjectVersion[]) {
+function useQuoteUploads(versions: ProjectVersion[]) {
   const ids = useMemo(() => {
     const out: string[] = []
     for (const v of [...versions].sort((a, b) => a.version_no - b.version_no)) {

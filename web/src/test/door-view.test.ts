@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import ExcelJS from 'exceljs'
 import type { DoorGroup, ProjectLine, ProjectVersion } from '@/types/database'
-import { baseGroupKey, doorsOf, hardwareSignature, matchingGroups } from '@/features/projects/doorView'
+import { baseGroupKey, doorsOf, hardwareSignature, matchingGroups, trimWs } from '@/features/projects/doorView'
 import { buildProjectExportWorkbook } from '@/features/projects/projectExcelExport'
 
 const T = '2026-01-01T00:00:00Z'
@@ -82,6 +82,12 @@ describe('matching a door to a group', () => {
     expect(hardwareSignature(a)).toBe(hardwareSignature(b))
     expect(hardwareSignature(a)).not.toBe(hardwareSignature([a[0]]))
     expect(hardwareSignature([line({ unit_price: null })])).not.toBe(hardwareSignature([line({ unit_price: 0 })]))
+  })
+
+  it('trims tabs, line breaks and non-breaking spaces as the database does', () => {
+    expect(trimWs(' \tHinge \r\n')).toBe('Hinge')
+    expect(trimWs(null)).toBe('')
+    expect(hardwareSignature([line({ description: 'Hinge\t' })])).toBe(hardwareSignature([line({})]))
   })
 
   it('finds groups with the same size, leaf, classification and hardware only', () => {

@@ -65,6 +65,15 @@ export function baseGroupKey(key: string): string {
 const num = (v: unknown) => String(Number(v))
 
 /**
+ * Spaces, tabs, line breaks and non-breaking spaces off both ends: the same
+ * characters as the database's trim_ws (migration 031), so a group the grid
+ * offers is one split_door accepts.
+ */
+export function trimWs(s: string | null | undefined): string {
+  return (s ?? '').replace(/^[ \t\r\n\f\v\u00a0]+|[ \t\r\n\f\v\u00a0]+$/g, '')
+}
+
+/**
  * What makes two doors' hardware the same (as split_door checks it): per
  * sheet, each line's part number, description, qty per door and unit price,
  * in any order.
@@ -76,8 +85,8 @@ export function hardwareSignature(
     .map((l) =>
       [
         l.sheet_id,
-        l.sku.trim().toUpperCase(),
-        l.description.trim().toLowerCase(),
+        trimWs(l.sku).toUpperCase(),
+        trimWs(l.description).toLowerCase(),
         num(l.qty_per_door ?? 0),
         l.unit_price === null || l.unit_price === undefined ? '-' : num(l.unit_price),
       ].join('|'),
@@ -87,7 +96,7 @@ export function hardwareSignature(
 }
 
 const same = (a: string | null | undefined, b: string | null | undefined) =>
-  (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase()
+  trimWs(a).toLowerCase() === trimWs(b).toLowerCase()
 
 /**
  * Groups a door with this hardware can join: another group of the version

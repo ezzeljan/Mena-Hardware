@@ -91,7 +91,7 @@ const CELL = 'border border-neutral-300 px-2 py-0.5'
 const NUM = 'text-right font-mono text-xs whitespace-nowrap'
 const dash = <span className="text-neutral-400">—</span>
 
-export function GroupRowsFragment({
+function GroupRowsFragment({
   group,
   door,
   blockKey = door?.key ?? group.id,
@@ -566,6 +566,8 @@ export const GridBlock = memo(function GridBlock({
   const placeholderRef = useRef<HTMLTableSectionElement | null>(null)
   const [shown, setShown] = useState(!lazy)
   useEffect(() => {
+    // Drawn to be highlighted (from the comments drawer): stays drawn after.
+    if (highlighted && !shown) setShown(true)
     if (shown || highlighted || !lazyRoot) return
     const el = placeholderRef.current
     if (!el || typeof IntersectionObserver === 'undefined') {

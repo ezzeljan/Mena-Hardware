@@ -90,7 +90,9 @@ begin
     raise exception 'TEST FAILED: Admins must not change other users'' photos!';
   end if;
 
-  -- Bob cannot delete Alice's file; the admin can.
+  -- Bob cannot delete Alice's file; the admin can. (Hosted Supabase blocks
+  -- deleting from storage tables unless this is set; rolled back after.)
+  perform set_config('storage.allow_delete_query', 'true', true);
   perform set_config('request.jwt.claims', json_build_object('sub', v_bob, 'role', 'authenticated')::text, true);
   delete from storage.objects where bucket_id = 'avatars' and name = v_alice || '/a.webp';
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);

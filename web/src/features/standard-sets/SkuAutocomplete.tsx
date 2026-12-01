@@ -164,6 +164,9 @@ export function SkuAutocomplete({
       id={listboxId}
       role="listbox"
       aria-label="Part suggestions"
+      // Its scrollbar and padding mustn't take the focus from the input
+      // (a grid cell would save the half-typed text and close).
+      onMouseDown={(e) => e.preventDefault()}
       className={cn(
         'z-50 overflow-auto rounded-md border border-neutral-200 bg-white py-1 font-sans shadow-xl ring-1 ring-black/5',
         floating ? 'fixed' : 'absolute mt-1 max-h-80 w-full min-w-[min(28rem,90vw)]',

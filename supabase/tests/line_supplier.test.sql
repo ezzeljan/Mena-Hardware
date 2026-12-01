@@ -22,6 +22,10 @@ declare
   v_g1 uuid;
   v_g2 uuid;
   v_groups jsonb;
+  v_folder uuid;
+  v_part_a uuid;
+  v_part_b uuid;
+  v_c4 uuid;
 begin
   insert into auth.users (id, email, raw_user_meta_data) values
     (v_pm, 'ls.pm@mena.local', '{"full_name": "LS PM"}'),
@@ -31,6 +35,12 @@ begin
   insert into public.suppliers (name) values ('LS SUPPLIER A') returning id into v_supplier;
   insert into public.suppliers (name) values ('LS SUPPLIER B') returning id into v_supplier_b;
   insert into public.suppliers (name) values ('LS MAKER') returning id into v_maker;
+  -- A closer from A and its one equivalent from B (same folder).
+  insert into public.part_folders (name) values ('LS closers') returning id into v_folder;
+  insert into public.parts (sku, supplier_id, description, unit_cost, folder_id)
+  values ('C-4', v_supplier, 'Closer', 110, v_folder) returning id into v_part_a;
+  insert into public.parts (sku, supplier_id, description, unit_cost, folder_id)
+  values ('B-C4', v_supplier_b, 'Closer B', 95, v_folder) returning id into v_part_b;
 
   v_groups := jsonb_build_array(
     jsonb_build_object('position', 1, 'group_key', 'G1', 'room_name', 'Entry', 'door_qty', 2,
@@ -75,8 +85,21 @@ begin
     raise exception 'TEST FAILED: save_project_lines must set the manufacturer and keep it on other edits!';
   end if;
 
+  -- The closer: A's part, with A chosen as its manufacturer.
+  select l.id into v_c4 from public.project_lines l join public.door_groups g on g.id = l.group_id
+  where g.version_id = v_version and l.sku = 'C-4';
+  perform public.save_project_lines(v_version, jsonb_build_array(
+    jsonb_build_object('id', v_c4, 'part_id', v_part_a, 'supplier_id', v_supplier)));
+
   -- A new sheet copies it.
   perform public.add_quote_sheet(v_version, v_supplier_b, null, null);
+  -- ...and a manufacturer follows the part it swaps to (migration 031).
+  if (select l.supplier_id from public.project_lines l
+      join public.door_groups g on g.id = l.group_id
+      join public.quote_sheets s on s.id = l.sheet_id
+      where g.version_id = v_version and s.supplier_id = v_supplier_b and l.part_id = v_part_b) is distinct from v_supplier_b then
+    raise exception 'TEST FAILED: On the new sheet the swapped part''s manufacturer must be its supplier!';
+  end if;
   select count(*) into v_count from public.project_lines l join public.door_groups g on g.id = l.group_id
   where g.version_id = v_version and l.sku = 'CUSTOM-1' and l.supplier_id = v_maker;
   if v_count <> 2 then

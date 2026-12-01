@@ -26,6 +26,7 @@ declare
   v_row public.door_groups;
   v_count int;
   v_failed boolean;
+  v_m uuid;
 begin
   insert into auth.users (id, email, raw_user_meta_data) values
     (v_pm, 'sd.pm@mena.local', '{"full_name": "SD PM"}'),
@@ -179,6 +180,37 @@ begin
   select count(*) into v_count from public.door_groups where version_id = v_version2;
   if v_count <> 5 then
     raise exception 'TEST FAILED: Unmerge after a revision: % groups, expected 5', v_count;
+  end if;
+
+  -- Merged from three rooms: when one room's last door leaves, its room
+  -- leaves the name too; a part that still has doors keeps it (migration 031).
+  select id into v_new from public.door_groups where version_id = v_version2 and group_key = 'G1~1';
+  v_lines := (select jsonb_agg(to_jsonb(l)) from public.project_lines l where l.group_id = v_new);
+  execute 'reset role';
+  update public.door_groups
+  set door_qty = 5, room_name = 'Office, Store, Lab',
+      merged_from = jsonb_build_array(
+        jsonb_build_object('group_key', 'G1', 'room_name', 'Office', 'door_qty', 3, 'door_tag', ''),
+        jsonb_build_object('group_key', 'G2', 'room_name', 'Store', 'door_qty', 1, 'door_tag', ''),
+        jsonb_build_object('group_key', 'G9', 'room_name', 'Lab', 'door_qty', 1, 'door_tag', ''))
+  where id = v_new;
+  execute 'set local role authenticated';
+  v_m := public.split_door(v_new, 0, v_lines, null);
+  if (select room_name from public.door_groups where id = v_new) <> 'Office, Store, Lab' then
+    raise exception 'TEST FAILED: A part that still has doors keeps its room in the name!';
+  end if;
+  perform public.split_door(v_new, 1, v_lines, null);
+  select * into v_row from public.door_groups where id = v_new;
+  if v_row.room_name <> 'Office, Lab' or jsonb_array_length(v_row.merged_from) <> 2 or v_row.door_qty <> 3 then
+    raise exception 'TEST FAILED: The Store room must leave the name: room %, merged %', v_row.room_name, v_row.merged_from;
+  end if;
+  -- Doors match ignoring a trailing tab or non-breaking space.
+  perform public.split_door(v_new, 0,
+    (select jsonb_agg(jsonb_set(e, '{description}', to_jsonb((e ->> 'description') || chr(9) || chr(160))))
+     from jsonb_array_elements(v_lines) e),
+    v_m);
+  if (select door_qty from public.door_groups where id = v_m) <> 2 then
+    raise exception 'TEST FAILED: Trailing tabs and non-breaking spaces must not stop a door matching!';
   end if;
 
   execute 'reset role';
