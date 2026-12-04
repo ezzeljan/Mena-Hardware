@@ -23,7 +23,7 @@ export function joinValues(a: Record<string, string>, b: Record<string, string>)
 
 /**
  * Group doors into typical doors: the same room, classification, leaf, size
- * (height and widths) and hardware (the group key; see groupKey.ts). The door type doesn't change
+ * (height and widths), hardware and prep / install cost values (the group key; see groupKey.ts). The door type doesn't change
  * the hardware, so doors of several door types in one room are one group that
  * lists them ("D-03 / D-04"). The room is compared ignoring capitals and
  * spacing; the group keeps it as first written. A door whose hardware differs
@@ -41,6 +41,8 @@ export function groupDoors(doors: ParsedQuotationDoor[]): ParsedDoorGroupPreview
       leaf: d.leaf,
       size: d.door_size,
       hardware: d.hardware,
+      // Cost values name the parts: doors whose costs differ are apart.
+      costs: d.prep_values,
     });
 
     const rooms = roomsOf.get(key) ?? new Map<string, string>();

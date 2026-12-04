@@ -73,7 +73,7 @@ export function SplitGroupsTable({ splits, headers }: { splits: IssueSplit[]; he
         {splits.map((s, i) => {
           const missing = lacking(i)
           return (
-            <tr key={s.position} className="border-t border-neutral-200 align-top">
+            <tr key={s.position} className="align-top [&>td]:border-t [&>td]:border-neutral-300" data-testid="split-row">
               <td className="px-2 py-1.5">
                 <div className="tabular-nums font-semibold text-neutral-950">#{s.position}</div>
                 {s.door_tag && <div className="tabular-nums text-neutral-500">{s.door_tag}</div>}

@@ -777,9 +777,8 @@ async function importQuotation(page: Page) {
   await page.getByRole('button', { name: 'Next' }).click()
 
   // Step 2: matching review
-  const confirmAuto = page.getByRole('button', { name: /Confirm Auto Matches \(2\)/ })
-  await expect(confirmAuto).toBeVisible()
-  await confirmAuto.click()
+  // Matches are accepted automatically: no Confirm.
+  await expect(page.getByRole('button', { name: /Confirm/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Next' }).click()
 
   // Step 3: summary
@@ -1056,8 +1055,6 @@ test('Assigned estimator re-imports an updated quotation: unchanged groups keep 
   await expect(page.getByText('Door qty changed: 1')).toBeVisible()
   await expect(page.getByText('Kept from v1')).toBeVisible()
 
-  // Only the new group needs matching.
-  await page.getByRole('button', { name: /Confirm Auto Matches \(1\)/ }).click()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Create Version 2' }).click()
 
@@ -1697,20 +1694,22 @@ test('Import page: comments show beside the hardware (Door Groups, Parsed Rows, 
 
   // Door Groups: the group's comments, each once.
   const groupRow = page.getByRole('row').filter({ hasText: 'Fire Egress - Basement' })
-  await expect(page.getByRole('columnheader', { name: 'Comments' })).toBeVisible()
-  await expect(groupRow.getByTestId('row-comments')).toContainText('Door to be painted')
-  await expect(groupRow.getByTestId('row-comments')).toContainText('Check closer arm on site')
+  // Door Schedule and Mena Contractors comments in their own columns.
+  await expect(page.getByRole('columnheader', { name: 'Door Schedule Comments' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Mena Contractors Comments' })).toBeVisible()
+  await expect(groupRow.getByTestId('schedule-comments')).toHaveText('Door to be painted')
+  await expect(groupRow.getByTestId('mena-comments')).toHaveText('Check closer arm on site')
 
   // Parsed Rows: per door.
   await page.getByRole('button', { name: /^Parsed Rows/ }).click()
-  await expect(page.getByRole('row').filter({ hasText: 'FS2' }).getByTestId('row-comments')).toContainText('Door to be painted')
+  await expect(page.getByRole('row').filter({ hasText: 'FS2' }).getByTestId('schedule-comments')).toHaveText('Door to be painted')
 
   // Matching Review: beside Score & Reason.
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('columnheader', { name: 'Comments' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Mena Contractors Comments' })).toBeVisible()
   await expect(
-    page.getByRole('row').filter({ hasText: 'Fire Egress - Basement' }).getByTestId('row-comments'),
-  ).toContainText('Check closer arm on site')
+    page.getByRole('row').filter({ hasText: 'Fire Egress - Basement' }).getByTestId('mena-comments'),
+  ).toHaveText('Check closer arm on site')
 
   // Clicking the row opens a drawer with the group's final parts, what the
   // rules changed colour-coded and labelled (no extra column in the table).
@@ -1804,7 +1803,6 @@ test('Import page: an unmatched door group needs no name; it is saved as a custo
   })
   await page.getByRole('button', { name: 'Next' }).click()
 
-  await page.getByRole('button', { name: /Confirm Auto Matches/ }).click()
   await page.getByLabel('Standard Set for Plant Room - Fire Pump').selectOption({ label: '— Unmatched —' })
   // A warning, not a blocker.
   await expect(page.getByTestId('unmatched-notice')).toContainText('1 door group has no standard set')
@@ -2271,7 +2269,7 @@ test('Import page: custom door groups can be picked again (typed here or saved i
   await expect(page.getByLabel('Custom door group for Fire Egress - Basement')).toHaveValue('')
 })
 
-test('Import page: Confirm All Auto confirms low-confidence matches too (after asking)', async ({ page }) => {
+test('Import page: matches are accepted without confirming, low ones too', async ({ page }) => {
   // A fire pump plant room only partly matches the fire egress set (low confidence).
   const PLANT_ROW = [
     'Level 02', 'DR-003', 'A02', 'Plant Room - Fire Pump', 'F (Metal Sng Reb)', '-/120/30', 'FR2', 2040, 820, '-', 1, '', '', 1,
@@ -2293,24 +2291,12 @@ test('Import page: Confirm All Auto confirms low-confidence matches too (after a
   await expect(page.getByText('Selected: Bolt.xlsx')).toBeVisible()
   await page.getByRole('button', { name: 'Next' }).click()
 
-  // Only the confident match can be bulk-confirmed with the existing button.
-  await expect(page.getByRole('button', { name: /Confirm Auto Matches \(1\)/ })).toBeVisible()
-  const confirmAll = page.getByRole('button', { name: /Confirm All Auto \(2\)/ })
-  await expect(confirmAll).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled()
-
-  // It asks first because a low-confidence match is included; dismissing changes nothing.
-  page.once('dialog', (d) => void d.dismiss())
-  await confirmAll.click()
-  await expect(confirmAll).toBeVisible()
-
-  page.once('dialog', (d) => {
-    expect(d.message()).toContain('including 1 below 72%')
-    void d.accept()
-  })
-  await confirmAll.click()
-  await expect(page.getByRole('button', { name: /Confirm All Auto \(0\)/ })).toBeDisabled()
-  await expect(page.getByText(/low-confidence match/)).toHaveCount(0)
+  // No Confirm buttons; the low match is counted and Next goes on.
+  await expect(page.getByRole('button', { name: /Confirm/ })).toHaveCount(0)
+  await expect(page.getByText(/1 low match \(below 72%\): highlighted in the grid/)).toBeVisible()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByRole('button', { name: /Create Version/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
 
   // Cancel goes back to the project overview.
   await page.getByRole('button', { name: 'Cancel' }).click()
@@ -2496,7 +2482,6 @@ test("Import: Create waits for the generic items; if they don't load, it offers 
     buffer: await buildSampleQuotationBuffer(),
   })
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: /Confirm Auto Matches/ }).click()
   await page.getByRole('button', { name: 'Next' }).click()
 
   // TanStack Query retries a failed query before giving up.
@@ -2660,4 +2645,22 @@ test('Hardware grid: zoom in and out like Excel (buttons, Ctrl + wheel, Ctrl + 0
   await page.getByTestId('grid-zoom-out').click()
   await expect(level).toHaveText('90%')
   expect(await width()).toBeLessThan(at100 * 0.95)
+})
+
+test('Hardware grid: low matches and groups with no set are marked to check', async ({ page }) => {
+  const { doorGroups: [base], ...rest } = COMMENT_SEED('draft')
+  const seed = { ...rest, lines: [], doorGroups: [
+    { ...base, id: 'group-low', position: 1, group_key: 'LOW', room_name: 'PLANT ROOM', matched_set_id: SET_FIRE_ID, match_status: 'auto', match_score: 0.65 },
+    { ...base, id: 'group-none', position: 2, group_key: 'NONE', room_name: 'BIN STORE', match_status: 'unmatched', match_score: null },
+    { ...base, id: 'group-ok', position: 3, group_key: 'OK', room_name: 'LOBBY', matched_set_id: SET_FIRE_ID, match_status: 'auto', match_score: 0.95 },
+  ] }
+  await mockSupabase(page, 'estimator', seed)
+  await signIn(page, 'estimator')
+  await page.goto(`/projects/${PROJECT_ID}/hardware`)
+  await expect(page.getByText('LOBBY')).toBeVisible()
+
+  const header = (room: string) => page.locator('tr[data-group-id]').filter({ hasText: room })
+  await expect(header('PLANT ROOM').getByTestId('match-badge')).toHaveText('Low match 65%')
+  await expect(header('BIN STORE').getByTestId('match-badge')).toHaveText('No set')
+  await expect(header('LOBBY').getByTestId('match-badge')).toHaveCount(0)
 })

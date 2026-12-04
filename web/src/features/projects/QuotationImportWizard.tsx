@@ -11,7 +11,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  CheckCheck,
   CheckCircle2,
   FileSpreadsheet,
   Sparkles,
@@ -505,6 +504,7 @@ export function QuotationImportWizard({
         {
           lockCost: m.group.lock_cost ?? '',
           hardware: m.group.hardware,
+          leaf: m.group.leaf,
           room: m.group.match_room || m.group.room_name,
         },
         partIndex,
@@ -733,44 +733,6 @@ export function QuotationImportWizard({
     )
   }
 
-  const confirmAllAuto = () => {
-    setStepError(null)
-    setDraftMatches((prev) =>
-      prev.map((item) =>
-        isHighConfidenceAuto(item) ? { ...item, matchStatus: 'confirmed' } : item,
-      ),
-    )
-  }
-
-  // Every AUTO match that has a set, low-confidence ones included (asks first).
-  const confirmEveryAuto = () => {
-    if (
-      lowConfidenceAutoCount > 0 &&
-      !window.confirm(
-        `Confirm all ${allAutoWithSetCount} auto matches, including ${lowConfidenceAutoCount} below ${Math.round(AUTO_MATCH_THRESHOLD * 100)}%? Check those matches first if you're not sure.`,
-      )
-    ) {
-      return
-    }
-    setStepError(null)
-    setDraftMatches((prev) =>
-      prev.map((item) =>
-        item.matchStatus === 'auto' && item.matchedSetId ? { ...item, matchStatus: 'confirmed' } : item,
-      ),
-    )
-  }
-
-  const confirmOne = (groupKey: string) => {
-    setStepError(null)
-    setDraftMatches((prev) =>
-      prev.map((item) =>
-        item.group.group_key === groupKey && item.matchStatus === 'auto' && item.matchedSetId
-          ? { ...item, matchStatus: 'confirmed' }
-          : item,
-      ),
-    )
-  }
-
   const updateManualMatch = (groupKey: string, setId: string) => {
     setStepError(null)
     keepVisible(groupKey)
@@ -951,9 +913,6 @@ export function QuotationImportWizard({
   const autoCount = draftMatches.filter((m) => m.matchStatus === 'auto').length
   const highConfidenceAutoCount = draftMatches.filter(isHighConfidenceAuto).length
   const lowConfidenceAutoCount = autoCount - highConfidenceAutoCount
-  const allAutoWithSetCount = draftMatches.filter(
-    (m) => m.matchStatus === 'auto' && m.matchedSetId !== null,
-  ).length
   const unmatchedCount = draftMatches.filter((m) => m.matchStatus === 'unmatched').length
 
   // The lines are built from these: saving before they load would save a
@@ -1150,12 +1109,6 @@ export function QuotationImportWizard({
       // quotation and shows as added (highlighted) in the grid.
       if (draftMatches.length === 0) {
         setStepError('Cannot proceed: there are no door groups.')
-        return
-      }
-      if (lowConfidenceAutoCount > 0) {
-        setStepError(
-          `Cannot proceed: ${lowConfidenceAutoCount} low-confidence match(es) still need checking. Use Confirm in the row, or pick a different set.`,
-        )
         return
       }
       setStep(2)
@@ -1528,7 +1481,8 @@ export function QuotationImportWizard({
                         <TableHead className={FIT}>Size</TableHead>
                         <TableHead className={FIT}>Builder HW</TableHead>
                         <TableHead className={FIT}>Prep / Install</TableHead>
-                        <TableHead>Comments</TableHead>
+                        <TableHead>Door Schedule Comments</TableHead>
+                        <TableHead>Mena Contractors Comments</TableHead>
                         <TableHead className={`${FIT} text-right`}>Qty</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1543,14 +1497,17 @@ export function QuotationImportWizard({
                           <TableCell className="text-xs whitespace-nowrap">{g.classification ?? '—'}</TableCell>
                           <TableCell className="text-xs whitespace-nowrap">{g.leaf ?? '—'}</TableCell>
                           <TableCell className="tabular-nums text-xs whitespace-nowrap">{g.door_size ?? '—'}</TableCell>
-                          <TableCell>
+                          <TableCell className="min-w-40 pr-6">
                             <HardwareCell hardware={g.hardware} headers={hwHeaders} prepValues={g.prep_values} part="builder" />
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="min-w-40 pr-6">
                             <HardwareCell hardware={g.hardware} headers={hwHeaders} prepValues={g.prep_values} part="prep" />
                           </TableCell>
                           <TableCell>
-                            <CommentsCell className="min-w-72" doors={g.source_rows.map((row) => doorByRow.get(row))} />
+                            <CommentsCell className="w-60 max-w-60" part="schedule" doors={g.source_rows.map((row) => doorByRow.get(row))} />
+                          </TableCell>
+                          <TableCell>
+                            <CommentsCell className="w-48 max-w-48" part="mena" doors={g.source_rows.map((row) => doorByRow.get(row))} />
                           </TableCell>
                           <TableCell className="tabular-nums text-xs text-right font-semibold">
                             {g.door_qty}
@@ -1573,7 +1530,8 @@ export function QuotationImportWizard({
                         <TableHead className={FIT}>Size</TableHead>
                         <TableHead className={FIT}>Builder HW</TableHead>
                         <TableHead className={FIT}>Prep / Install</TableHead>
-                        <TableHead>Comments</TableHead>
+                        <TableHead>Door Schedule Comments</TableHead>
+                        <TableHead>Mena Contractors Comments</TableHead>
                         <TableHead className={`${FIT} text-right`}>Qty</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1593,14 +1551,17 @@ export function QuotationImportWizard({
                           <TableCell className="text-xs whitespace-nowrap">{d.classification ?? '—'}</TableCell>
                           <TableCell className="text-xs whitespace-nowrap">{d.leaf ?? '—'}</TableCell>
                           <TableCell className="tabular-nums text-xs whitespace-nowrap">{d.door_size ?? '—'}</TableCell>
-                          <TableCell>
+                          <TableCell className="min-w-40 pr-6">
                             <HardwareCell hardware={d.hardware} headers={hwHeaders} prepValues={d.prep_values} part="builder" />
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="min-w-40 pr-6">
                             <HardwareCell hardware={d.hardware} headers={hwHeaders} prepValues={d.prep_values} part="prep" />
                           </TableCell>
                           <TableCell>
-                            <CommentsCell className="min-w-72" doors={[d]} />
+                            <CommentsCell className="w-60 max-w-60" part="schedule" doors={[d]} />
+                          </TableCell>
+                          <TableCell>
+                            <CommentsCell className="w-48 max-w-48" part="mena" doors={[d]} />
                           </TableCell>
                           <TableCell className="tabular-nums text-xs text-right">{d.qty}</TableCell>
                         </TableRow>
@@ -1632,10 +1593,10 @@ export function QuotationImportWizard({
                           <TableCell className="tabular-nums text-xs">
                             {door ? [door.classification, door.leaf, door.door_size].filter(Boolean).join(' · ') : '—'}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="min-w-40 pr-6">
                             <HardwareCell hardware={door?.hardware} headers={hwHeaders} prepValues={door?.prep_values} part="builder" />
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="min-w-40 pr-6">
                             <HardwareCell hardware={door?.hardware} headers={hwHeaders} prepValues={door?.prep_values} part="prep" />
                           </TableCell>
                           <TableCell className="tabular-nums text-xs text-right">{v.qty ?? '—'}</TableCell>
@@ -1770,13 +1731,11 @@ export function QuotationImportWizard({
           {changesPanel}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-xs text-neutral-600 space-y-0.5">
-              <div>Match all door groups to Standard Sets before proceeding to Summary.</div>
+              <div>Matches are accepted automatically. Pick a different set where one fits better.</div>
               {lowConfidenceAutoCount > 0 && (
                 <div className="font-medium text-neutral-950">
-                  {lowConfidenceAutoCount} low-confidence match
-                  {lowConfidenceAutoCount === 1 ? '' : 'es'} (below{' '}
-                  {Math.round(AUTO_MATCH_THRESHOLD * 100)}%) need checking: use Confirm in the
-                  row, pick a different set, or Confirm All Auto.
+                  {lowConfidenceAutoCount} low match{lowConfidenceAutoCount === 1 ? '' : 'es'} (below{' '}
+                  {Math.round(AUTO_MATCH_THRESHOLD * 100)}%): highlighted in the grid to check.
                 </div>
               )}
             </div>
@@ -1803,27 +1762,6 @@ export function QuotationImportWizard({
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Run Auto-Match</span>
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={highConfidenceAutoCount === 0}
-                onClick={confirmAllAuto}
-                title={`Confirms auto matches scoring ${Math.round(AUTO_MATCH_THRESHOLD * 100)}% or more`}
-              >
-                <CheckCheck className="h-3.5 w-3.5" />
-                <span>Confirm Auto Matches ({highConfidenceAutoCount})</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={allAutoWithSetCount === 0}
-                onClick={confirmEveryAuto}
-                title="Confirms every AUTO match, including low-confidence ones"
-              >
-                <CheckCheck className="h-3.5 w-3.5" />
-                <span>Confirm All Auto ({allAutoWithSetCount})</span>
-              </Button>
             </div>
           </div>
 
@@ -1838,7 +1776,7 @@ export function QuotationImportWizard({
             </div>
             <div className="border border-neutral-200 p-2.5 rounded">
               <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
-                Confirmed / Manual
+                Picked by Hand
               </div>
               <div className="text-lg font-bold tabular-nums text-neutral-950">
                 {confirmedOrManualCount}
@@ -1846,10 +1784,10 @@ export function QuotationImportWizard({
             </div>
             <div className="border border-neutral-200 p-2.5 rounded">
               <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
-                Auto (Needs Confirm)
+                Low Match
               </div>
               <div className="text-lg font-bold tabular-nums text-neutral-950">
-                {autoCount}
+                {lowConfidenceAutoCount}
               </div>
             </div>
             <div className="border border-neutral-200 p-2.5 rounded">
@@ -1896,8 +1834,7 @@ export function QuotationImportWizard({
               <option value="ALL">All statuses</option>
               <option value="unmatched">Unmatched</option>
               <option value="auto">Auto</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="manual">Manual</option>
+                            <option value="manual">Manual</option>
             </select>
             {(groupFilter || statusFilter !== 'ALL') && (
               <>
@@ -1966,7 +1903,7 @@ export function QuotationImportWizard({
                     <PreviewLegend />
                     {sized && <HardwarePreview setLines={sized.setLines} lines={sized.lines} />}
                     {(sized?.flagNotes.length ?? 0) > 0 && (
-                      <NoteList title="Why: changed from the quotation" notes={sized?.flagNotes ?? []} testId="drawer-schedule-notes" grouped />
+                      <NoteList title="Why: changed from the quotation" notes={sized?.flagNotes ?? []} testId="drawer-schedule-notes" byKind />
                     )}
                     {(sized?.notes.length ?? 0) > 0 && (
                       <NoteList title={`Sized for ${g?.door_size}`} notes={sized?.notes ?? []} testId="drawer-sizing-notes" />
@@ -1990,13 +1927,14 @@ export function QuotationImportWizard({
                   <TableHead>Status</TableHead>
                   <TableHead>Standard Set</TableHead>
                   <TableHead>Score &amp; Reason</TableHead>
-                  <TableHead>Comments</TableHead>
+                  <TableHead>Door Schedule Comments</TableHead>
+                  <TableHead>Mena Contractors Comments</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {visibleMatches.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-6 text-center text-xs text-neutral-500">
+                    <TableCell colSpan={9} className="py-6 text-center text-xs text-neutral-500">
                       No door groups match the filter.
                     </TableCell>
                   </TableRow>
@@ -2169,23 +2107,12 @@ export function QuotationImportWizard({
                             testId="sizing-notes"
                           />
                         )}
-                        {item.matchStatus === 'auto' &&
-                          item.matchedSetId &&
-                          !isHighConfidenceAuto(item) && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="ml-2 h-6 px-2 text-[11px]"
-                              aria-label={`Confirm match for ${g.room_name}`}
-                              onClick={() => confirmOne(g.group_key)}
-                            >
-                              Confirm
-                            </Button>
-                          )}
                       </TableCell>
                       <TableCell>
-                        <CommentsCell doors={g.source_rows.map((row) => doorByRow.get(row))} />
+                        <CommentsCell className="w-60 max-w-60" part="schedule" doors={g.source_rows.map((row) => doorByRow.get(row))} />
+                      </TableCell>
+                      <TableCell>
+                        <CommentsCell className="w-48 max-w-48" part="mena" doors={g.source_rows.map((row) => doorByRow.get(row))} />
                       </TableCell>
                     </TableRow>
                   )

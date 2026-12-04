@@ -1,5 +1,10 @@
 /**
- * Door group keys: "tag | room | classification | leaf | size | hardware".
+ * Door group keys: "tag | room | classification | leaf | size | hardware | $costs".
+ *
+ * The costs part ("$Frame seal=38;Stop=7") is the door's prep / install cost
+ * values: they name the parts (frame seal 38 vs 26 are different seals), so
+ * doors whose costs differ get their own group. Keys saved before it have no
+ * costs part and still match any costs.
  *
  * A door group is one typical door in one room: the same room, rating, leaf,
  * size (the same height and every leaf width) and hardware. The door type
@@ -18,6 +23,17 @@
  */
 
 const SEP = ' | '
+/** Marks the costs part of a key. */
+const COSTS = '$'
+
+/** Prep / install costs as a key part: sorted, so the column order doesn't matter. */
+export function costsKeyOf(costs: Record<string, string> | undefined): string {
+  const parts = Object.entries(costs ?? {})
+    .filter(([, v]) => v)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${v}`)
+  return parts.length ? COSTS + parts.join(';') : ''
+}
 
 /** Room part of older keys whose group was merged across rooms. */
 const ANY_ROOM = '*'
@@ -31,12 +47,15 @@ interface GroupKeyParts {
   leaf: string
   size: string
   hardware: string
+  /** Prep / install costs ("$Frame seal=38;Stop=7"); null for keys saved before costs. */
+  costs: string | null
   /** Saved before hardware was part of the key (five parts). */
   noHardware: boolean
 }
 
 export function parseGroupKey(key: string): GroupKeyParts {
   const p = key.split(SEP)
+  const costs = p.length > 6 && p[p.length - 1].startsWith(COSTS) ? p.pop()! : null
   return {
     tag: p[0] ?? '',
     room: p[1] ?? '',
@@ -44,6 +63,7 @@ export function parseGroupKey(key: string): GroupKeyParts {
     leaf: p[3] ?? '',
     size: p[4] ?? '',
     hardware: p.slice(5).join(SEP),
+    costs,
     noHardware: p.length <= 5,
   }
 }
@@ -59,14 +79,19 @@ export function makeGroupKey(d: {
   leaf: string | null
   size: string | null
   hardware: string
+  /** Prep / install cost values (item -> value). */
+  costs?: Record<string, string>
 }): string {
+  const costs = costsKeyOf(d.costs)
   return [
     ANY_TAG,
     roomKeyOf(d.room),
     d.classification ?? 'UNKNOWN',
     d.leaf ?? 'UNKNOWN',
     d.size ?? 'UNKNOWN',
-    ...(d.hardware ? [d.hardware] : []),
+    // With costs, an empty hardware part keeps the costs in their place.
+    ...(d.hardware || costs ? [d.hardware] : []),
+    ...(costs ? [costs] : []),
   ].join(SEP)
 }
 
@@ -87,12 +112,13 @@ function sameDoors(key: string, older: string): boolean {
   const k = parseGroupKey(key)
   const o = parseGroupKey(older)
   const sameRoom = k.room === ANY_ROOM || o.room === ANY_ROOM || roomKeyOf(k.room) === roomKeyOf(o.room)
-  return sameRoom && (o.noHardware || o.hardware === k.hardware)
+  const sameCosts = o.costs === null || k.costs === null || o.costs === k.costs
+  return sameRoom && sameCosts && (o.noHardware || o.hardware === k.hardware)
 }
 
 /**
  * Earlier groups for a key: the same key, or older groups with the same
- * rating, leaf, size, room (any for "*") and hardware (when they have it).
+ * rating, leaf, size, room (any for "*"), hardware and costs (when they have them).
  * `find` gives the one whose lines to keep (the same key, else the one with
  * the most doors); `findAll` gives every earlier group the new group takes
  * doors from.

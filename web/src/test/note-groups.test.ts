@@ -27,3 +27,22 @@ describe('groupNotes', () => {
     )
   })
 })
+
+describe('groupNotesByKind', () => {
+  it('puts each note under Flagged, Added, Changed or Removed, flagged first', async () => {
+    const { groupNotesByKind } = await import('@/features/projects/noteGroups')
+    const out = groupNotesByKind([
+      'CAVITY SLIDING ROUND PRIVACY LOCK: no part to quote it with — pick one',
+      'Stop: added MM (priced in the quotation)',
+      'LOCK PREP 25: added L1 (storeroom lock)',
+      'LOCK PREP 25: removed B0435SSS',
+      'Hinge: LO (Lift Off, bathroom), 100X75: the set has no hinges — add them by hand',
+      'SLIDING DOOR TRACK → MMSLIDTRACK (the default part)',
+    ])
+    expect(out.map((k) => k.kind)).toEqual(['flagged', 'added', 'changed', 'removed'])
+    expect(out[0].groups.map((g) => g.cause)).toEqual(['CAVITY SLIDING ROUND PRIVACY LOCK', 'Hinge'])
+    expect(out[1].groups.map((g) => g.cause)).toEqual(['Stop', 'LOCK PREP 25 (lockable)'])
+    expect(out[2].groups[0].items).toEqual(['SLIDING DOOR TRACK → MMSLIDTRACK (the default part)'])
+    expect(out[3].groups[0]).toEqual({ cause: 'LOCK PREP 25 (lockable)', items: ['removed B0435SSS'] })
+  })
+})

@@ -5,7 +5,7 @@
  */
 import { Check } from 'lucide-react'
 import { hardwareParts } from '@/features/projects/hardwareParts'
-import { groupNotes } from '@/features/projects/noteGroups'
+import { groupNotes, groupNotesByKind } from '@/features/projects/noteGroups'
 import type { ParsedQuotationDoor } from '@/features/projects/quotationParser'
 
 /** A door's comments as parsed (or as saved with the door group). */
@@ -107,16 +107,19 @@ export function HardwareCell({
 export function CommentsCell({
   doors,
   className = 'max-w-xs',
+  part = 'both',
 }: {
   doors: Array<CommentSource | undefined>
+  /** Only one kind (its own table column, so no heading), or both under headings. */
+  part?: 'schedule' | 'mena' | 'both'
   /** Width: at most 20rem by default; a table can let it take the spare room instead. */
   className?: string
 }) {
   const distinct = (texts: Array<string | undefined>) => [
     ...new Set(texts.flatMap((c) => (c ?? '').split(' | ')).map((c) => c.trim()).filter(Boolean)),
   ]
-  const schedule = distinct(doors.map((d) => d?.schedule_comments))
-  const mena = distinct(doors.map((d) => d?.mena_comments))
+  const schedule = part === 'mena' ? [] : distinct(doors.map((d) => d?.schedule_comments))
+  const mena = part === 'schedule' ? [] : distinct(doors.map((d) => d?.mena_comments))
   // As coloured in the quotation: blue, red or black.
   // A comment's colour on the doors that have it; 'mixed' when they differ.
   const colorOf = (c: string): 'blue' | 'red' | 'black' | 'mixed' => {
@@ -135,7 +138,7 @@ export function CommentsCell({
   if (schedule.length === 0 && mena.length === 0) return <span className="text-neutral-400">—</span>
   const group = (title: string, items: string[], testId: string, divided: boolean) => (
     <div className={divided ? 'border-t border-dashed border-neutral-300 pt-1' : ''} data-testid={testId}>
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">{title}</div>
+      {part === 'both' && <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">{title}</div>}
       {items.map((c) => {
         const color = colorOf(c)
         return (
@@ -168,12 +171,49 @@ export function NoteList({
   notes,
   testId,
   grouped = false,
+  byKind = false,
 }: {
   title: string
   notes: string[]
   testId: string
   grouped?: boolean
+  /** Under Flagged / Added / Changed / Removed headings, each grouped by cause. */
+  byKind?: boolean
 }) {
+  if (byKind) {
+    const KIND = {
+      flagged: { label: 'Flagged — check it', cls: 'border-orange-400 text-orange-700' },
+      added: { label: 'Added', cls: 'border-green-500 text-green-800' },
+      changed: { label: 'Changed', cls: 'border-blue-400 text-blue-800' },
+      removed: { label: 'Removed', cls: 'border-red-400 text-red-700' },
+    } as const
+    return (
+      <div className="mt-1.5 text-[11px] text-neutral-700" data-testid={testId}>
+        {title && <div className="font-semibold text-neutral-950">{title}</div>}
+        <div className="mt-1 space-y-2">
+          {groupNotesByKind(notes).map(({ kind, groups }) => (
+            <section key={kind} className={`border-l-2 pl-2 ${KIND[kind].cls.split(' ')[0]}`} data-testid={`notes-${kind}`}>
+              <div className={`text-[10px] font-semibold uppercase tracking-wider ${KIND[kind].cls.split(' ')[1]}`}>
+                {KIND[kind].label} ({groups.reduce((n, g) => n + g.items.length, 0)})
+              </div>
+              <div className="mt-0.5 space-y-1">
+                {groups.map((g) => (
+                  <div key={g.cause || '-'} data-testid="note-group">
+                    {g.cause && <div className="font-medium text-neutral-800">{g.cause}</div>}
+                    <ul className="list-disc space-y-0.5 pl-4 marker:text-neutral-400">
+                      {g.items.map((n, i) => (
+                        <li key={`${i}-${n}`}>{n}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    )
+  }
   const groups = grouped ? groupNotes(notes) : [{ cause: '', items: notes }]
   return (
     <div className="mt-1.5 text-[11px] text-neutral-700" data-testid={testId}>

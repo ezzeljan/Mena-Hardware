@@ -45,3 +45,31 @@ export function groupNotes(notes: string[]): NoteGroup[] {
   // Notes without a cause last.
   return [...groups.filter((g) => g.cause), ...groups.filter((g) => !g.cause)]
 }
+
+export type NoteKind = 'flagged' | 'added' | 'changed' | 'removed'
+
+/** What a note did: flagged (needs a look), added, removed, else changed. */
+export function noteKind(item: string): NoteKind {
+  if (/flagged|check|not added|pick one|by hand|not confirmed|no cost|— kept|kept the set|no part/i.test(item)) return 'flagged'
+  if (/^added\b/i.test(item)) return 'added'
+  if (/^removed\b/i.test(item)) return 'removed'
+  return 'changed'
+}
+
+const KIND_ORDER: NoteKind[] = ['flagged', 'added', 'changed', 'removed']
+
+/** The notes by what they did (flagged first), each kind grouped by cause. */
+export function groupNotesByKind(notes: string[]): Array<{ kind: NoteKind; groups: NoteGroup[] }> {
+  const byKind = new Map<NoteKind, NoteGroup[]>()
+  for (const g of groupNotes(notes)) {
+    for (const item of g.items) {
+      const kind = noteKind(item)
+      const groups = byKind.get(kind) ?? []
+      byKind.set(kind, groups)
+      const same = groups.find((x) => x.cause === g.cause)
+      if (same) same.items.push(item)
+      else groups.push({ cause: g.cause, items: [item] })
+    }
+  }
+  return KIND_ORDER.filter((k) => byKind.has(k)).map((kind) => ({ kind, groups: byKind.get(kind)! }))
+}

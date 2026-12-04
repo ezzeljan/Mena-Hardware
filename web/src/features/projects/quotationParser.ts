@@ -1,7 +1,7 @@
 import type ExcelJS from 'exceljs';
 // Relative path (not '@/') so the parser also loads in the Playwright tests.
 import { loadExcelJS } from '../../lib/loadExcelJS';
-import { commentItems, NEEDS_CONFIRMATION } from './doorFlags';
+import { commentItems } from './doorFlags';
 import { fontColorOf, isGreenFill, isRedFill, themeColorsOf } from './rowColor';
 import { buildReport, groupDoors, joinValues, summaryIssues } from './quotationGrouping';
 import {
@@ -674,32 +674,7 @@ export async function parseQuotationWorkbook(
       });
       continue;
     }
-    const mention = commentMarks.find(([, v]) => isExcludedValue(v));
-    if (mention && qtyOk) {
-      issues.push({
-        row: r,
-        severity: 'warning',
-        kind: 'row',
-        message: `Kept: the comment mentions something by others / excluded, not the whole door — "${
-          mention[1].length > 90 ? `${mention[1].slice(0, 90)}…` : mention[1]
-        }"`,
-        rawRef,
-      });
-    }
 
-    // A comment that needs confirmation: the door is counted, but checked.
-    const unsure = commentMarks.find(([, v]) => NEEDS_CONFIRMATION.test(v));
-    if (unsure && qtyOk) {
-      issues.push({
-        row: r,
-        severity: 'warning',
-        kind: 'row',
-        message: `Needs confirmation — counted, check with the builder: "${
-          unsure[1].length > 90 ? `${unsure[1].slice(0, 90)}…` : unsure[1]
-        }"`,
-        rawRef,
-      });
-    }
 
     // Rows without a valid positive integer QTY (e.g. "Door size changed" duplicate annotation rows or "." placeholders)
     if (isPlaceholder(qtyRaw)) {
@@ -707,14 +682,8 @@ export async function parseQuotationWorkbook(
       continue;
     }
 
+    // Only split doors are warnings; this row is just skipped.
     if (!qtyOk) {
-      issues.push({
-        row: r,
-        severity: 'warning',
-        kind: 'row',
-        message: `Skipped row with non-integer QTY "${qtyRaw}"`,
-        rawRef,
-      });
       skippedCount++;
       continue;
     }
@@ -731,34 +700,6 @@ export async function parseQuotationWorkbook(
     }
 
     const door = makeDoor(false);
-
-    if (!door.classification) {
-      issues.push({
-        row: r,
-        severity: 'warning',
-        kind: 'row',
-        message: 'Could not determine fire rating classification from FRL/Leaf Type',
-        rawRef,
-      });
-    }
-    if (!door.leaf) {
-      issues.push({
-        row: r,
-        severity: 'warning',
-        kind: 'row',
-        message: `Unrecognized leaf configuration "${leafs}"`,
-        rawRef,
-      });
-    }
-    if (!door.door_size) {
-      issues.push({
-        row: r,
-        severity: 'warning',
-        kind: 'row',
-        message: 'Missing or invalid leaf dimensions (height/width)',
-        rawRef,
-      });
-    }
 
     doors.push(door);
   }

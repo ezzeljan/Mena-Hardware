@@ -93,7 +93,8 @@ describe('electrical items and confirmation comments', () => {
     ws.addRow(['L1', 'D-01', 'A1', 'Store', 'ST', '-/-/-', 'SC1', 2040, 820, '-', 1, 'NEED CONFIRMATION IF DOOR IS INCLUDED', 1])
     const res = await parseQuotationWorkbook((await wb.xlsx.writeBuffer()) as ArrayBuffer)
     expect(res.doors).toHaveLength(1)
-    expect(res.issues.some((i) => i.row === 6 && i.message.startsWith('Needs confirmation'))).toBe(true)
+    // Counted, and no warning: only split doors are warnings.
+    expect(res.issues.some((i) => i.row === 6)).toBe(false)
   })
 })
 

@@ -31,6 +31,22 @@ const door = (lockCost: string, hardware = '', room = 'STORE'): LockDoor => ({ l
 const skus = (lines: Line[]) => lines.map((l) => l.sku)
 
 describe('lock rules', () => {
+  it("leaves a cavity sliding door its set's cavity lock (no storeroom lock, cylinder or lever)", () => {
+    const cav: Line = {
+      sku: 'CAVSLIDPRIVLOCK', description: 'CAVITY SLIDING ROUND PRIVACY LOCK', qty_per_door: 1, unit_price: 64, part_id: null, origin: 'set',
+    }
+    const lines = [cav, ...set('MMHINGE')]
+    const r = applyLockRules(lines, { ...door('25', '', 'Ensuite/Bathroom'), leaf: 'CAVITY SINGLE' }, PARTS, make)
+    expect(r.lines).toEqual(lines)
+    expect(r.notes).toEqual([
+      "LOCK PREP 25: cavity sliding door (lockable) — kept the set's CAVSLIDPRIVLOCK; check it's the right cavity lock",
+    ])
+    // A cavity leaf with no cavity lock in the set: nothing added, asked to add one.
+    const bare = applyLockRules(set('MMHINGE'), { ...door('15'), leaf: 'CAVITY DOUBLE' }, PARTS, make)
+    expect(skus(bare.lines)).toEqual(['MMHINGE'])
+    expect(bare.notes[0]).toContain('the set has no cavity lock; check and add one by hand')
+  })
+
   it('knows the lock parts', () => {
     expect(PARTS.map((p) => lockKindOf(p.description))).toEqual([
       'lock', 'lock', 'latch', 'latch', 'latch', 'cylinder', 'key', 'escutcheon', 'turnsnib', 'privacyset', 'turnsnib', 'lever', null,

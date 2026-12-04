@@ -6,6 +6,7 @@ import { DoorGroupPopover } from '@/features/projects/DoorGroupPopover'
 import type { GroupQuoteInfo } from '@/features/projects/groupQuoteInfo'
 import type { DoorOfGroup } from '@/features/projects/doorView'
 import { Button } from '@/components/ui/button'
+import { AUTO_MATCH_THRESHOLD } from '@/features/projects/doorMatcher'
 
 /** Editable grid columns: 0 sku, 1 description, 2 qty_per_door, 3 unit cost, 4 MHQT remarks. */
 export type EditableCol = 0 | 1 | 2 | 3 | 4
@@ -173,6 +174,28 @@ function GroupRowsFragment({
                 door {door.index} of {door.total}
               </span>
             )}
+            {/* Matches are accepted without confirming: the ones to check. */}
+            {!door && group.match_status === 'unmatched' && (
+              <span
+                className="rounded-full bg-red-100 px-1.5 py-px text-[10px] font-semibold text-red-700"
+                title="No standard set matched: hardware suggested from the quotation. Check it."
+                data-testid="match-badge"
+              >
+                No set
+              </span>
+            )}
+            {!door &&
+              group.match_status === 'auto' &&
+              group.match_score !== null &&
+              Number(group.match_score) < AUTO_MATCH_THRESHOLD && (
+                <span
+                  className="rounded-full bg-amber-100 px-1.5 py-px text-[10px] font-semibold text-amber-800"
+                  title={`Low match to its standard set (${Math.round(Number(group.match_score) * 100)}%): check the set is right.`}
+                  data-testid="match-badge"
+                >
+                  Low match {Math.round(Number(group.match_score) * 100)}%
+                </span>
+              )}
             {flaggedCount > 0 && (
               <span
                 className="inline-flex items-center gap-0.5 rounded-full bg-orange-100 px-1.5 py-px text-[10px] font-semibold text-orange-700"

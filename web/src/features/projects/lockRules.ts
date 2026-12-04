@@ -13,6 +13,10 @@
  *     decide (Lock -> lockable, Latch only -> non-lockable) and the lock lines
  *     are flagged; with neither, nothing changes and the lock is flagged.
  *
+ * A cavity sliding door (a CAVITY leaf, or a set with a cavity / sliding lock)
+ * is left as its set has it: the storeroom lock, cylinder, latch and lever
+ * these rules add are swing door parts. The note asks to check its lock.
+ *
  * A door with LOCK PREP 15 but Lock = YES is changed to non-lockable and its
  * lock lines are flagged for the estimator.
  *
@@ -53,7 +57,13 @@ export interface LockDoor {
   /** The group's hardware ("Hinge: BH · Lock · Latch · Lock prep: 25"). */
   hardware: string
   room: string
+  /** "CAVITY SINGLE", "SINGLE", ... (cavity doors keep their set's lock). */
+  leaf?: string | null
 }
+
+/** A cavity / sliding door lock, latch or pull (not a swing door part). */
+const isCavityLockPart = (description: string) =>
+  /(cavity|slid|pocket)/i.test(description) && /(lock|latch|pull|snib)/i.test(description)
 
 type LockNeed = 'lockable' | 'nonlockable'
 
@@ -106,6 +116,21 @@ export function applyLockRules<L extends ActivityLine>(
   const has = (out: L[], ...kinds: LockKind[]) => out.some((l) => kinds.includes(kind(l) as LockKind))
   const label = `LOCK PREP ${door.lockCost}`
   const notes: string[] = []
+
+  // Cavity sliding doors: the swing door lock parts don't fit; keep the set's.
+  const cavityLine = lines.find((l) => {
+    const p = (l.part_id ? byId.get(l.part_id) : undefined) ?? bySku.get(l.sku.trim().toUpperCase())
+    return isCavityLockPart(`${l.description} ${p?.description ?? ''}`)
+  })
+  if (/CAVITY/i.test(door.leaf ?? '') || cavityLine) {
+    const what = need === 'lockable' ? 'lockable' : need === 'nonlockable' ? 'non-lockable' : 'meaning not confirmed'
+    notes.push(
+      cavityLine
+        ? `${label}: cavity sliding door (${what}) — kept the set's ${cavityLine.sku}; check it's the right cavity lock`
+        : `${label}: cavity sliding door (${what}) — the set has no cavity lock; check and add one by hand`,
+    )
+    return { lines, notes }
+  }
 
   // Not confirmed what the value means and nothing else says: flag only.
   if (!need) {
