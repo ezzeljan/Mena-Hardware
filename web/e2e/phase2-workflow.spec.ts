@@ -1711,6 +1711,24 @@ test('Import page: comments show beside the hardware (Door Groups, Parsed Rows, 
   await expect(
     page.getByRole('row').filter({ hasText: 'Fire Egress - Basement' }).getByTestId('row-comments'),
   ).toContainText('Check closer arm on site')
+
+  // Clicking the row opens a drawer with the group's final parts, what the
+  // rules changed colour-coded and labelled (no extra column in the table).
+  await expect(page.getByRole('columnheader', { name: 'Hardware' })).toHaveCount(0)
+  const row = page.getByRole('row').filter({ hasText: 'Fire Egress - Basement' })
+  // The row's own controls don't open it.
+  await row.getByLabel('Standard Set for Fire Egress - Basement').click()
+  await expect(page.getByTestId('parts-preview-drawer')).toHaveCount(0)
+  await row.getByText('Door to be painted').click()
+  const drawer = page.getByTestId('parts-preview-drawer')
+  await expect(drawer).toBeVisible()
+  await expect(drawer).toContainText('Fire Egress - Basement')
+  await expect(drawer.getByTestId('hardware-preview-legend')).toContainText('Removed from the set')
+  await expect(drawer.getByTestId('parts-preview-counts')).toContainText('1 changed')
+  await expect(drawer.locator('li[data-kind=changed]')).toContainText('MMHINGE')
+  await expect(drawer.getByTestId('drawer-sizing-notes')).toContainText('Hinges 3')
+  await drawer.getByRole('button', { name: 'Close' }).click()
+  await expect(drawer).toHaveCount(0)
 })
 
 test('Import page: filter the Matching Review list by door group and status', async ({ page }) => {

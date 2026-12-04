@@ -49,6 +49,8 @@ import {
 } from '@/features/projects/doorSizing'
 import { applyFlagRules, markByOthers } from '@/features/projects/doorFlags'
 import { applyHingeType } from '@/features/projects/hingeRules'
+import { HardwarePreview, PreviewLegend, previewRows } from '@/features/projects/HardwarePreview'
+import { SideDrawer } from '@/components/ui/side-drawer'
 import { resolveGenericItem, type GenericItem, type GenericPreference } from '@/features/projects/genericParts'
 import { fetchVersionSheets } from '@/features/projects/projectData'
 import { applyActivityRules } from '@/features/projects/activityRules'
@@ -145,6 +147,14 @@ interface SetLineDraft {
   review_flag?: string
   /** MHQT REMARKS ("BY OTHERS" on electrical items). */
   mhqt_remarks?: string
+  /** Which standard set line it came from (the matching review's preview). Not saved. */
+  set_index?: number
+}
+
+type GroupLines = SizedLines<SetLineDraft> & {
+  flagNotes: string[]
+  /** The set's lines (generic items already turned into parts), before the door rules. */
+  setLines: SetLineDraft[]
 }
 
 const WIZARD_STEPS: StepperStep[] = [
@@ -384,13 +394,13 @@ export function QuotationImportWizard({
   // they're kept per group + set: typing a custom name or confirming a match
   // doesn't redo them. A new parse or parts load starts a fresh cache.
   const sizingCache = useMemo(
-    () => new Map<string, SizedLines<SetLineDraft> & { flagNotes: string[] }>(),
+    () => new Map<string, GroupLines>(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [partIndex, doorByRow, setById, partBySku, genericQuery.data, genericSupplierId],
   )
 
   const sizedLinesByGroup = useMemo(() => {
-    const map = new Map<string, SizedLines<SetLineDraft> & { flagNotes: string[] }>()
+    const map = new Map<string, GroupLines>()
     for (const m of draftMatches) {
       // Unchanged groups keep their lines; every other group gets lines, from
       // its set or (unmatched / custom) from the door and the quotation's cells.
@@ -405,8 +415,9 @@ export function QuotationImportWizard({
       const genericNotes: string[] = []
       const setLines: SetLineDraft[] = [...(set?.standard_set_lines ?? [])]
         .sort((a: StandardSetLine, b: StandardSetLine) => a.position - b.position)
-        .map((line) => {
+        .map((line, setIndex) => {
           const base = {
+            set_index: setIndex,
             sku: line.sku,
             description: line.description,
             qty_per_door: Number(line.qty),
@@ -519,8 +530,9 @@ export function QuotationImportWizard({
       // Electrical items: on the door, no price, BY OTHERS.
       const others = markByOthers(sizedRaw.lines, partIndex)
       const sized = { ...sizedRaw, lines: others.lines }
-      const entry = {
+      const entry: GroupLines = {
         ...sized,
+        setLines: set ? setLines.filter((l) => l.origin === 'set') : [],
         flagNotes: [...genericNotes, ...priced.notes, ...locked.notes, ...hinged.notes, ...flagged.notes, ...others.notes],
       }
       sizingCache.set(cacheKey, entry)
@@ -879,6 +891,8 @@ export function QuotationImportWizard({
 
   // Merge / unmerge door groups before saving.
   const [selectedForMerge, setSelectedForMerge] = useState<Set<string>>(new Set())
+  // Matching Review: the door group whose final parts the drawer shows.
+  const [previewKey, setPreviewKey] = useState<string | null>(null)
   const [draftMergePlan, setDraftMergePlan] = useState<DraftMergePlan | null>(null)
   const selectedMergeItems = draftMatches.filter((m) => selectedForMerge.has(m.group.group_key))
   const toggleMergeSelect = (groupKey: string) =>
@@ -1913,6 +1927,57 @@ export function QuotationImportWizard({
             onConfirm={confirmDraftMerge}
           />
 
+          {(() => {
+            const item = previewKey ? draftMatches.find((m) => m.group.group_key === previewKey) : undefined
+            const g = item?.group
+            const sized = g ? sizedLinesByGroup.get(g.group_key) : undefined
+            const rows = sized ? previewRows(sized.setLines, sized.lines) : []
+            const count = (k: string) => rows.filter((r) => r.kind === k).length
+            const flagged = rows.filter((r) => r.flag && r.kind !== 'removed').length
+            const setName = item?.matchedSetId ? setById.get(item.matchedSetId)?.room_name : undefined
+            return (
+              <SideDrawer
+                open={!!item}
+                onOpenChange={(open) => {
+                  if (!open) setPreviewKey(null)
+                }}
+                title={g ? `${g.door_tag ? `${g.door_tag} · ` : ''}${g.room_name}` : ''}
+                description={
+                  g
+                    ? `${[g.classification || '—', g.leaf || '—', g.door_size || '—'].join(' · ')} · ${g.door_qty} door${g.door_qty === 1 ? '' : 's'} · ${
+                        setName ? `Set: ${setName}` : item?.customGroupName ? `Custom: ${item.customGroupName}` : 'No standard set'
+                      }`
+                    : undefined
+                }
+                width="max-w-lg"
+                testId="parts-preview-drawer"
+              >
+                {item?.carriedFromGroupId ? (
+                  <p className="text-xs text-neutral-600">Unchanged from v{baseVersion?.version_no}: it keeps its current parts.</p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-700" data-testid="parts-preview-counts">
+                      <span className="font-semibold text-neutral-950">{rows.length - count('removed')} parts</span>
+                      <span>{count('added')} added</span>
+                      <span>{count('changed')} changed</span>
+                      <span>{count('removed')} removed</span>
+                      <span>{flagged} flagged</span>
+                    </div>
+                    <PreviewLegend />
+                    {sized && <HardwarePreview setLines={sized.setLines} lines={sized.lines} />}
+                    {(sized?.flagNotes.length ?? 0) > 0 && (
+                      <NoteList title="Why: changed from the quotation" notes={sized?.flagNotes ?? []} testId="drawer-schedule-notes" grouped />
+                    )}
+                    {(sized?.notes.length ?? 0) > 0 && (
+                      <NoteList title={`Sized for ${g?.door_size}`} notes={sized?.notes ?? []} testId="drawer-sizing-notes" />
+                    )}
+                  </div>
+                )}
+              </SideDrawer>
+            )
+          })()}
+
+          <p className="text-[11px] text-neutral-500">Click a door group to preview its final parts (added, changed, removed, flagged).</p>
           {/* Up to 70% of the screen height, like the upload step's lists. */}
           <div className="max-h-[70vh] overflow-y-auto border border-neutral-200">
             <Table>
@@ -1944,7 +2009,24 @@ export function QuotationImportWizard({
                   const otherSets = standardSets.filter((s) => !topIds.has(s.id))
 
                   return (
-                    <TableRow key={g.group_key}>
+                    <TableRow
+                      key={g.group_key}
+                      // The row opens the parts preview; its own controls (set, merge, confirm) don't.
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('button, a, input, select, textarea, label')) return
+                        setPreviewKey(g.group_key)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault()
+                          setPreviewKey(g.group_key)
+                        }
+                      }}
+                      tabIndex={0}
+                      aria-label={`Preview parts for ${g.room_name}`}
+                      data-selected={previewKey === g.group_key ? 'true' : undefined}
+                      className={`cursor-pointer ${previewKey === g.group_key ? 'bg-neutral-100 hover:bg-neutral-100' : ''}`}
+                    >
                       <TableCell className="tabular-nums text-xs">
                         <span className="flex items-center gap-1.5">
                           {!item.carriedFromGroupId && (
