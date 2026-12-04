@@ -62,6 +62,8 @@ export function groupDoors(doors: ParsedQuotationDoor[]): ParsedDoorGroupPreview
       existing.prep_values = joinValues(existing.prep_values ?? {}, d.prep_values ?? {});
       existing.room_name = [...rooms.values()].join(' / ');
       existing.door_tag = [...tags.values()].join(' / ');
+      if (d.door_detail && !(existing.door_details ?? []).includes(d.door_detail))
+        existing.door_details = [...(existing.door_details ?? []), d.door_detail];
     } else {
       groupMap.set(key, {
         position: groupMap.size + 1,
@@ -78,6 +80,7 @@ export function groupDoors(doors: ParsedQuotationDoor[]): ParsedDoorGroupPreview
         extra_hinges: d.extra_hinges,
         activities: d.activities,
         lock_cost: d.lock_cost,
+        door_details: d.door_detail ? [d.door_detail] : [],
         prep_values: { ...d.prep_values },
       });
     }

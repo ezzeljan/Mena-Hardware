@@ -51,6 +51,21 @@ describe('resolveGenericItem', () => {
     expect(resolveGenericItem(viewer, NOVAS, prefs, index, new Set([MM]))).toMatchObject({ part: { sku: 'PEEP' }, how: 'default' })
   })
 
+  it("several of the supplier's parts match equally: the first, not another supplier's default", () => {
+    const HAFELE = 'sup-hafele'
+    const hinges = [
+      part('mm-100', 'MMHINGE', 'HINGES 100X100', MM, { folder_id: 'folder-hinges' }),
+      part('hf-100', 'H501-FP-VWB', '100x100 Ball Bearing Hinge - VWB', HAFELE, { folder_id: 'folder-hinges' }),
+      part('hf-75', 'H500-FP-VWB', '100x75 Ball Bearing hinge - VWB', HAFELE, { folder_id: 'folder-hinges' }),
+    ]
+    const HINGES: GenericItem = { id: 'g-hinge', code: 'MMHINGE', description: 'HINGES', folder_id: 'folder-hinges', active: true }
+    const prefs = [{ generic_id: 'g-hinge', supplier_id: MM, part_id: 'mm-100' }]
+    const idx = { byId: new Map(hinges.map((p) => [p.id, p])), all: hinges }
+    // "HINGES" matches "Hinge" (plural or not); both HAFELE hinges tie.
+    expect(resolveGenericItem(HINGES, HAFELE, prefs, idx)).toMatchObject({ part: { sku: 'H501-FP-VWB' }, how: 'folder', matches: 2 })
+    expect(resolveGenericItem(HINGES, MM, prefs, idx)).toMatchObject({ part: { sku: 'MMHINGE' }, how: 'preferred' })
+  })
+
   it('nameMatch: share of the name words in the description', () => {
     expect(nameMatch('PASSAGE SET LEVER ROUND', 'LOCKWOOD PASSAGE SET LEVER ROUND ROSE SC')).toBe(1)
     expect(nameMatch('PASSAGE SET LEVER ROUND', 'LOCKWOOD PRIVACY SET LEVER ROUND ROSE SC')).toBe(0.75)

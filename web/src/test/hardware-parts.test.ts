@@ -20,12 +20,12 @@ describe('hardwareParts', () => {
       HEADERS,
     )
     expect(parts.builder).toEqual([
-      { header: 'Self Closing', value: 'CL' },
-      { header: 'Hinge', value: 'LO' },
-      { header: 'Lock', value: null },
-      { header: 'Stop', value: 'DS' },
-      { header: 'Electric Strike', value: 'ES' },
-      { header: 'Keying', value: null },
+      { label: 'Closer', header: 'Self Closing', value: 'CL' },
+      { label: 'Hinge', header: 'Hinge', value: 'LO' },
+      { label: 'Lock', header: 'Lock', value: null },
+      { label: 'Stop', header: 'Stop', value: 'DS' },
+      { label: 'ES', header: 'Electric Strike', value: 'ES' },
+      { label: 'Keying', header: 'Keying', value: null },
     ])
     expect(parts.comments).toEqual(['Kick plate'])
     expect(parts.prep).toEqual(['Extra hinge ×1', 'Stop', 'Closer ×2', 'Lock prep: 25'])
@@ -58,9 +58,9 @@ describe('hardwareParts', () => {
       ['Lock', 'Lock'],
     ])
     expect(hardwareParts(res.doors[0].hardware, res.hardwareHeaders).builder).toEqual([
-      { header: 'Self Closing', value: 'CL' },
-      { header: 'Door Grille', value: 'DG' },
-      { header: 'Lock', value: null },
+      { label: 'Closer', header: 'Self Closing', value: 'CL' },
+      { label: 'Grille', header: 'Door Grille', value: 'DG' },
+      { label: 'Lock', header: 'Lock', value: null },
     ])
     expect(res.doors[0].prep_values).toEqual({ Stop: '15', Closer: '22' })
     expect(res.groups[0].prep_values).toEqual({ Stop: '15', Closer: '22' })

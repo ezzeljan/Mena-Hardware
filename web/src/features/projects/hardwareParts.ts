@@ -1,5 +1,7 @@
 /** A door schedule (HW) column with a value on the door. */
 interface BuilderItem {
+  /** The item's label in the hardware text ("Closer", "Grille", "ES"). */
+  label: string
   /** The column's header as written in the quotation ("Self Closing"). */
   header: string
   /** The cell's value ("CL", "LO"); null for YES / Y (shown with a check mark). */
@@ -46,8 +48,8 @@ export function hardwareParts(
     const label = i >= 0 ? t.slice(0, i) : t
     const value = i >= 0 ? t.slice(i + 2) : null
     const header = headerOf.get(label)
-    if (header !== undefined) builder.push({ header, value })
-    else if (headers.length === 0) builder.push({ header: label, value })
+    if (header !== undefined) builder.push({ label, header, value })
+    else if (headers.length === 0) builder.push({ label, header: label, value })
     else comments.push(t)
   }
   // In the quotation's column order.

@@ -1472,6 +1472,36 @@ test('Hardware grid: horizontal scrollbar and sheet tabs pinned to the bottom of
   expect(Math.abs(Number(gap))).toBeLessThanOrEqual(2)
 })
 
+test('Hardware grid: its box fits the screen above the pinned bar, so its scrollbar ends on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 640 })
+  await mockSupabase(page, 'estimator', COMMENT_SEED('draft'))
+  await signIn(page, 'estimator')
+  await page.goto(`/projects/${PROJECT_ID}/hardware`)
+  await expect(page.getByRole('columnheader', { name: 'MHQT REMARKS' })).toBeAttached()
+  // A long quote: far more rows than fit.
+  await page.evaluate(`document.querySelector('[data-testid=hardware-grid-table]').style.height = '3000px'`)
+  const m = JSON.parse(
+    String(
+      await page.evaluate(`JSON.stringify((() => {
+        const g = document.querySelector('[data-testid=hardware-grid-scroll]')
+        const bar = document.querySelector('[data-testid=grid-bottom-bar]')
+        const main = document.querySelector('main')
+        return {
+          gridBottom: g.getBoundingClientRect().bottom,
+          barTop: bar.getBoundingClientRect().top,
+          mainOverflow: main.scrollHeight - main.clientHeight,
+          gridScrolls: g.scrollHeight > g.clientHeight,
+        }
+      })())`),
+    ),
+  )
+  // At the top of the page, the whole grid box (and its scrollbar) is above the bar.
+  expect(m.gridBottom).toBeLessThanOrEqual(m.barTop + 2)
+  // The grid scrolls inside its box; the page itself has nothing left to scroll.
+  expect(m.gridScrolls).toBe(true)
+  expect(m.mainOverflow).toBeLessThanOrEqual(2)
+})
+
 test.describe('on a 125% scaled screen', () => {
   test('Hardware grid: dragging the pinned scrollbar moves the grid smoothly (no jumping back)', async ({ baseURL }) => {
     // Real (draggable) scrollbars, which headless Chromium hides by default,
@@ -1720,7 +1750,7 @@ test('Import page: filter the Matching Review list by door group and status', as
 
   // By status: make the plant room custom (manual), then show only manual groups.
   await page.getByTestId('matching-filter').getByRole('button', { name: 'Clear' }).click()
-  await plant.selectOption({ label: 'Custom (Type door group...)' })
+  await plant.selectOption({ label: 'Custom door group' })
   await page.getByLabel('Custom door group for Plant Room - Fire Pump').fill('PUMP ROOM')
   await page.getByLabel('Filter by status').selectOption('manual')
   await expect(plant).toBeVisible()
@@ -1729,7 +1759,7 @@ test('Import page: filter the Matching Review list by door group and status', as
   // status filter (here manual -> unmatched -> custom again, typing a name).
   await plant.selectOption({ label: '— Unmatched —' })
   await expect(plant).toBeVisible()
-  await plant.selectOption({ label: 'Custom (Type door group...)' })
+  await plant.selectOption({ label: 'Custom door group' })
   await page.getByLabel('Custom door group for Plant Room - Fire Pump').fill('PUMP ROOM')
   await expect(page.getByLabel('Custom door group for Plant Room - Fire Pump')).toHaveValue('PUMP ROOM')
   // The set / custom name counts too.
@@ -1737,6 +1767,42 @@ test('Import page: filter the Matching Review list by door group and status', as
   await page.getByLabel('Filter door groups').fill('pump room')
   await expect(plant).toBeVisible()
   await expect(fire).toHaveCount(0)
+})
+
+test('Import page: an unmatched door group needs no name; it is saved as a custom group built from the quotation', async ({ page }) => {
+  const PLANT_ROW = [
+    'Level 02', 'DR-003', 'A02', 'Plant Room - Fire Pump', 'F (Metal Sng Reb)', '-/120/30', 'FR2', 2040, 820, '-', 1, '', '', 1,
+  ]
+  const state = await mockSupabase(page, 'estimator', {
+    project: existingProject(PM_ID),
+    estimators: [assignedEstimator(PM_ID)],
+  })
+  await signIn(page, 'estimator')
+  await page.goto(`/projects/${PROJECT_ID}/import?builder=Bolt%20Construct&supplier=${SUPPLIER_ID}`)
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'Bolt.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: await buildSampleQuotationBuffer([FIRE_ROW(2), PLANT_ROW]),
+  })
+  await page.getByRole('button', { name: 'Next' }).click()
+
+  await page.getByRole('button', { name: /Confirm Auto Matches/ }).click()
+  await page.getByLabel('Standard Set for Plant Room - Fire Pump').selectOption({ label: '— Unmatched —' })
+  // A warning, not a blocker.
+  await expect(page.getByTestId('unmatched-notice')).toContainText('1 door group has no standard set')
+  const next = page.getByRole('button', { name: 'Next' })
+  await expect(next).toBeEnabled()
+  await next.click()
+  await expect(page.getByText('Custom Door Groups: 1')).toBeVisible()
+  await page.getByRole('button', { name: 'Create Version 1' }).click()
+
+  type SavedGroup = { room_name: string; matched_set_id: string | null; lines: Array<{ origin: string }> }
+  const saved = () => (state.lastImport?.p_groups ?? []) as SavedGroup[]
+  await expect.poll(() => saved().length).toBe(2)
+  const plant = saved().find((g) => g.room_name === 'Plant Room - Fire Pump')!
+  expect(plant.matched_set_id).toBeNull()
+  // Its hardware is the quotation's suggestion: every line counts as added (highlighted).
+  expect(plant.lines.every((l) => l.origin === 'added')).toBe(true)
 })
 
 test('Import page: merge door groups before saving, and unmerge', async ({ page }) => {
@@ -2168,7 +2234,7 @@ test('Import page: custom door groups can be picked again (typed here or saved i
   await expect(plant.locator('option', { hasText: 'Custom: LINEN CUPBOARD' })).toHaveCount(1)
 
   // Type a new custom group on one row...
-  await plant.selectOption({ label: 'Custom (Type door group...)' })
+  await plant.selectOption({ label: 'Custom door group' })
   await page.getByLabel('Custom door group for Plant Room - Fire Pump').fill('PUMP ROOM')
   // With no standard set, its hardware is built from the door and the quotation's cells.
   const plantRow = page.getByRole('row').filter({ hasText: 'Plant Room - Fire Pump' })
@@ -2183,7 +2249,7 @@ test('Import page: custom door groups can be picked again (typed here or saved i
   // The saved one works too; "Custom (Type…)" starts a fresh name.
   await fire.selectOption({ label: 'Custom: LINEN CUPBOARD' })
   await expect(page.getByLabel('Custom door group for Fire Egress - Basement')).toHaveValue('LINEN CUPBOARD')
-  await fire.selectOption({ label: 'Custom (Type door group...)' })
+  await fire.selectOption({ label: 'Custom door group' })
   await expect(page.getByLabel('Custom door group for Fire Egress - Basement')).toHaveValue('')
 })
 

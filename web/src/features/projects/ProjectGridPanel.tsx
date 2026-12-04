@@ -36,6 +36,7 @@ import {
 import { baseGroupKey, doorsOf, matchingGroups, type DoorOfGroup, type GridView } from '@/features/projects/doorView'
 import { DoorEditDialog, type DoorEditChoice } from '@/features/projects/DoorEditDialog'
 import { DELIVERY_PER_DOOR } from '@/features/projects/pricing'
+import { firstBySku, supplierFirst } from '@/features/projects/doorSizing'
 import { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, readZoom, saveZoom, stepZoom } from '@/features/projects/gridZoom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -162,6 +163,34 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
       ro.disconnect()
     }
   }, [gridEl, measureScroll])
+  // The grid's box fits what's left of the page area below the toolbar, with
+  // the pinned bottom bar under it, so its own scrollbar never runs off the
+  // screen (a fixed "screen height minus 9rem" did once the page above grew).
+  // At least 18rem: on a very short screen the page scrolls instead.
+  const bottomBarRef = useRef<HTMLDivElement>(null)
+  const [gridMaxHeight, setGridMaxHeight] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const main = gridEl?.closest('main')
+    if (!gridEl || !main) return
+    const fit = () => {
+      const top = gridEl.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop
+      const padBottom = parseFloat(getComputedStyle(main).paddingBottom) || 0
+      const bar = bottomBarRef.current?.offsetHeight ?? 0
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      const next = Math.max(18 * rem, Math.floor(main.clientHeight - top - bar - padBottom))
+      setGridMaxHeight((h) => (h === next ? h : next))
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    // The page above the grid (banners, toolbar wrapping) and the bar can change height.
+    const ro = new ResizeObserver(fit)
+    if (main.firstElementChild) ro.observe(main.firstElementChild)
+    if (bottomBarRef.current) ro.observe(bottomBarRef.current)
+    return () => {
+      window.removeEventListener('resize', fit)
+      ro.disconnect()
+    }
+  }, [gridEl])
   useEffect(() => {
     if (showHScroll && hScrollRef.current && gridScrollRef.current) {
       hScrollRef.current.scrollLeft = gridScrollRef.current.scrollLeft
@@ -371,6 +400,7 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
           )
           .eq('active', true)
           .order('sku', { ascending: true })
+          .order('created_at', { ascending: true })
           .order('id', { ascending: true })
           .range(from, to),
       ),
@@ -385,9 +415,10 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
   const partLookups = useMemo(
     () => ({
       partById: new Map(parts.map((p) => [p.id, p])),
-      partBySku: new Map(parts.map((p) => [p.sku.trim().toUpperCase(), p])),
+      // A part number can repeat (another supplier or size): this sheet's supplier's wins.
+      partBySku: firstBySku(supplierFirst(parts, sheetSupplierId)),
     }),
-    [parts],
+    [parts, sheetSupplierId],
   )
 
   // The version whose lines are in `lines`. The lines reach state one render
@@ -1538,7 +1569,7 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
             onScroll={(e) => {
               if (showHScroll) followScroll('grid', e.currentTarget.scrollLeft)
             }}
-            style={{ marginBottom: -hBarHeight }}
+            style={{ marginBottom: -hBarHeight, maxHeight: gridMaxHeight === null ? undefined : gridMaxHeight + hBarHeight }}
             className="max-h-[max(18rem,calc(100dvh_-_9rem))] overflow-auto"
             data-testid="hardware-grid-scroll"
           >
@@ -1687,6 +1718,7 @@ export const ProjectGridPanel = memo(function ProjectGridPanel({
         in AppShell), since sticky offsets count from it.
       */}
       <div
+        ref={bottomBarRef}
         className="sticky bottom-[calc(-1*var(--page-pad,0px))] z-20 bg-white"
         data-testid="grid-bottom-bar"
       >

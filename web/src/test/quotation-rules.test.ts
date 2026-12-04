@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import ExcelJS from 'exceljs'
 import { applyFlagRules, markByOthers, type FlagDoor } from '@/features/projects/doorFlags'
-import { applyHingeType, hingeTypeOf } from '@/features/projects/hingeRules'
+import { applyHingeType, hingeSizeOf, hingeTypeOf } from '@/features/projects/hingeRules'
 import { parseQuotationWorkbook } from '@/features/projects/quotationParser'
-import type { SizingLine, SizingPart } from '@/features/projects/doorSizing'
+import { makePartIndex, type SizingLine, type SizingPart } from '@/features/projects/doorSizing'
 
 const part = (id: string, sku: string, description: string, supplier_id = 'mm'): SizingPart => ({
   id, sku, legend: '', description, supplier_id, unit_cost: 5, active: true,
@@ -115,5 +115,74 @@ describe('review fixes', () => {
     const set = { ...line(PARTS[0], 3), unit_price: 4.5 }
     const r = applyHingeType([set], 'Hinge: LO', [PARTS[0], noCost], make)
     expect(r.lines[0]).toMatchObject({ sku: 'MMHINGELIFTOFF', origin: 'set', unit_price: 4.5, qty_per_door: 3 })
+  })
+})
+
+describe('hinge size (DOOR TYPE detail) and bathrooms', () => {
+  const MM: SizingPart[] = [
+    part('h100', 'MMHINGE', 'HINGES 100X100'),
+    part('h75', 'MMHINGE', 'HINGES 100X75'),
+    part('lo75', 'MMHINGELOFF', 'LIFT OFF 100X75X2.5 LOL HINGE 304 WITH SCREWS'),
+  ]
+
+  it('reads the size: MINI / under 40mm 100X75, MAXI / 40mm and up 100X100', () => {
+    expect(hingeSizeOf('MINI 1HR MDF 36mm')).toBe('100X75')
+    expect(hingeSizeOf('MAXI 2HR PLY 47mm')).toBe('100X100')
+    expect(hingeSizeOf('SOLID CORE MDF 40mm')).toBe('100X100')
+    expect(hingeSizeOf('HOLLOW CORE MDF 35mm')).toBe('100X75')
+    expect(hingeSizeOf('Ex.')).toBe('')
+  })
+
+  it('swaps the set hinge to the size the door needs', () => {
+    const r = applyHingeType([line(MM[0], 3)], { hardware: '', room: 'Bedroom', doorDetails: ['SOLID CORE MDF 35mm'] }, MM, make)
+    expect(r.lines.map((l) => [l.description, l.qty_per_door, l.origin])).toEqual([['HINGES 100X75', 3, 'set']])
+    expect(r.notes).toEqual(['Hinge, 100X75 (SOLID CORE MDF 35mm): HINGES 100X100 → HINGES 100X75'])
+    const maxi = applyHingeType([line(MM[0], 3)], { hardware: '', room: 'Bedroom', doorDetails: ['MAXI 2HR PLY 47mm'] }, MM, make)
+    expect(maxi.notes).toEqual([])
+  })
+
+  it('a bathroom gets lift off hinges, whatever the Hinge column says', () => {
+    const r = applyHingeType([line(MM[0], 3)], { hardware: 'Hinge: BH', room: 'Apartments - Ensuite/Bathroom', doorDetails: ['SOLID CORE MDF 35mm'] }, MM, make)
+    expect(r.lines[0].sku).toBe('MMHINGELOFF')
+  })
+
+  it('a bathroom already on lift off hinges keeps them when there is no lift off in the size', () => {
+    const r = applyHingeType([line(MM[2], 3)], { hardware: '', room: 'ACC BATHROOM', doorDetails: ['MAXI 2HR PLY 47mm'] }, MM, make)
+    expect(r.lines[0].sku).toBe('MMHINGELOFF')
+    expect(r.notes[0]).toContain('no Lift Off 100X100 hinge in the parts library — kept MMHINGELOFF')
+  })
+
+  it('doors needing different sizes leave the size alone, with a note', () => {
+    const r = applyHingeType([line(MM[0], 3)], { hardware: '', room: 'Bedroom', doorDetails: ['MINI 1HR MDF 36mm', 'MAXI 2HR PLY 47mm'] }, MM, make)
+    expect(r.lines[0].description).toBe('HINGES 100X100')
+    expect(r.notes).toEqual(['Hinge size: the doors need 100X75 and 100X100 hinges — size not changed, check by hand'])
+  })
+
+  it("swaps to the quote sheet supplier's hinge, not another supplier's", () => {
+    const withHafele = [
+      ...MM,
+      part('hf100', 'H501-FP-VWB', '100x100 Ball Bearing Hinge - VWB', 'hafele'),
+      part('hf75', 'H500-FP-VWB', '100x75 Ball Bearing hinge - VWB', 'hafele'),
+    ]
+    // The set's MM hinge on a HAFELE sheet: HAFELE's 100x75, though MM has one too.
+    const r = applyHingeType([line(MM[0], 3)], { hardware: '', doorDetails: ['MINI 1HR MDF 36mm'] }, makePartIndex(withHafele, 'hafele'), make)
+    expect(r.lines[0].sku).toBe('H500-FP-VWB')
+    // On an MM sheet, MM's.
+    const mm = applyHingeType([line(withHafele[3], 3)], { hardware: '', doorDetails: ['MINI 1HR MDF 36mm'] }, makePartIndex(withHafele, 'mm'), make)
+    expect(mm.lines[0].description).toBe('HINGES 100X75')
+  })
+
+  it('the parser reads DOOR TYPE right of QTY (the left Door Type stays the tag)', async () => {
+    const wb = new ExcelJS.Workbook()
+    const ws = wb.addWorksheet('Quotation Test')
+    ws.addRow(['MENA CONTRACTORS PTY LTD'])
+    ws.addRow(['DOOR SCHEDULE'])
+    ws.addRow(['LOCATION'])
+    ws.addRow(['Door Level', 'Door Type', 'Door Apt #', 'Room Name', 'Frame Type', 'FRL', 'Leaf Type', 'Leaf Height', 'Leaf 1 Width', 'Leaf 2 Width', 'Leafs', 'QTY', 'LEAF SIZE ALLOWANCE', 'DOOR TYPE'])
+    ws.addRow([])
+    ws.addRow(['L1', 'D-01', 'A1', 'Store', 'ST', '-/-/-', 'SC1', 2040, 820, '-', 1, 1, 'Standard', 'MINI 1HR MDF 36mm'])
+    const res = await parseQuotationWorkbook((await wb.xlsx.writeBuffer()) as ArrayBuffer)
+    expect(res.doors[0]).toMatchObject({ door_tag: 'D-01', door_detail: 'MINI 1HR MDF 36mm' })
+    expect(res.groups[0].door_details).toEqual(['MINI 1HR MDF 36mm'])
   })
 })

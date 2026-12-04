@@ -68,9 +68,9 @@ describe('applyActivityRules', () => {
     expect(r.notes).toContain('Stop: added MM (priced in the quotation)')
   })
 
-  it('uses the slide-arm closer when the comments say slide arm / parallel', () => {
+  it('adds the standard closer even when the comments say slide arm (comments decide nothing)', () => {
     const r = applyActivityRules([], door({ closer: 1 }, { comments: 'Slide arm door closer, fully mortised drop seal' }), [...ALL_COLUMNS], PARTS, make)
-    expect(r.lines[0].sku).toBe('1500VTRBSIL')
+    expect(r.lines[0].sku).toBe('1500BCSIL')
   })
 
   it('flags a set part the quotation does not price, and keeps it', () => {

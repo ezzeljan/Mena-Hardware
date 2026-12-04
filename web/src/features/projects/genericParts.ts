@@ -7,7 +7,11 @@
  *   1. the generic item's preferred part for that supplier;
  *   2. the supplier's part in the item's folder that clearly matches the
  *      item's name (folders are broad: a passage set, privacy set and
- *      turnsnib share one, so the name's distinctive words count most);
+ *      turnsnib share one, so the name's distinctive words count most).
+ *      When several of the supplier's parts match equally ("HINGES": its
+ *      100x75 and 100x100 hinges), the first in the library, with a note:
+ *      the door rules (hinge size, ...) then pick between them. A quote sheet
+ *      is one supplier's price, so its own part beats another supplier's;
  *   3. the item's preferred part from any supplier (owner-supplied first);
  *   4. none: the line stays generic, with no price, flagged for review.
  *
@@ -44,6 +48,8 @@ type GenericPick = 'preferred' | 'folder' | 'default'
 interface GenericResolution<P extends ResolvablePart> {
   part: P
   how: GenericPick
+  /** Step 2: how many of the supplier's parts matched equally (more than 1 = check). */
+  matches?: number
 }
 
 const words = (s: string) =>
@@ -52,7 +58,9 @@ const words = (s: string) =>
       .toUpperCase()
       .replace(/[^A-Z0-9]+/g, ' ')
       .split(' ')
-      .filter((w) => w.length > 1 && !['WITH', 'AND', 'FOR', 'THE', 'TO', 'SUIT'].includes(w)),
+      .filter((w) => w.length > 1 && !['WITH', 'AND', 'FOR', 'THE', 'TO', 'SUIT'].includes(w))
+      // Plural or not ("HINGES" = "HINGE"); not finishes like "SSS".
+      .map((w) => (w.length > 3 && w.endsWith('S') && !w.endsWith('SS') ? w.slice(0, -1) : w)),
   )
 
 /**
@@ -112,10 +120,11 @@ export function resolveGenericItem<P extends ResolvablePart>(
       const scored = inFolder
         .map((p) => ({ p, score: nameMatch(item.description, p.description, names) }))
         .sort((a, b) => b.score - a.score)
-      // Clearly the best fit (even when it's the only part there): most of the
-      // name's weight, and ahead of the next part.
-      if (scored.length && scored[0].score >= 0.6 && scored[0].score > (scored[1]?.score ?? 0)) {
-        return { part: scored[0].p, how: 'folder' }
+      // The best fit (even when it's the only part there): most of the name's
+      // weight. On a tie, the first in the library (the sort is stable).
+      if (scored.length && scored[0].score >= 0.6) {
+        const matches = scored.filter((x) => x.score === scored[0].score).length
+        return { part: scored[0].p, how: 'folder', matches }
       }
     }
   }

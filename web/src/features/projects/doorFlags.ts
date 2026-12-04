@@ -1,21 +1,20 @@
 /**
- * Flag rules: items the door schedule asks for that a standard set doesn't
- * have, added to a new door group's lines (before sizing, so a kick plate is
- * then sized to the leaf):
+ * Flag rules: items the door schedule's columns ask for that a standard set
+ * doesn't have, added to a new door group's lines:
  *
  *   - Electric Strike column "ES"    -> ES  electric strike by security contractor
  *                                        + CR card reader by security contractor
  *   - Electric Strike column "RS"    -> RS  reed switch by security contractor
- *   - Comment "card reader" / "CR"   -> CR
- *   - Comment "kick plate"           -> KP1 kick plate, one per leaf
- *   - Comment "Vingcard"             -> L25 Vingcard lock supplied by others
- *   - Comment "peep hole" / "viewer" -> PEEP door viewer
+ *   - Stop column                    -> MMDOORSTOP, one per leaf
  *
- * A comment that rules the item out ("No kick plate", "kick plate by builder",
- * "card reader not required") does not count. An item is added only when
- * every door in the group asks for it and the set doesn't already have it
- * (by legend or by what the line says it is); when only some doors ask, a note
- * says so instead.
+ * Comments only guide the estimator (commentItems lists what they mention);
+ * nothing is added or changed because of a comment.
+ *
+ * Each item is the library part with that legend (or SKU), or any part whose
+ * number or description names it (the parts sheets have no legends); when
+ * several fit, the quote sheet supplier's. An item is added only when every door in the
+ * group asks for it and the set doesn't already have it (by legend or by what
+ * the line says it is); when only some doors ask, a note says so instead.
  *
  * The PREPARATION / INSTALLATION cost columns always decide: an HW column
  * (Self Closing, Stop, Bolt) without a cost is only a note (an option for the
@@ -69,17 +68,21 @@ function asks(item: CommentItem, comments: string): boolean {
     )
 }
 
+/** Items the comments mention: shown to guide the estimator, never added. */
 export function commentItems(comments: string): string[] {
   return ITEMS.filter((i) => asks(i, comments)).map((i) => i.label)
 }
 
-const commentAsks = (label: string, comments: string) =>
-  ITEMS.some((i) => i.label === label && asks(i, comments))
-
 interface FlagRule {
   label: string
-  /** The part to add, found in the parts library. */
+  /** The part to add, found in the parts library by legend or SKU. */
   part: { legend?: string; sku?: string }
+  /**
+   * Also any active part whose part number or description says it's this item
+   * (`same`), so a part from the parts sheets is added whatever its legend.
+   * When several parts fit, the quote sheet supplier's.
+   */
+  byName?: true
   wants: (door: FlagDoor) => boolean
   perLeaf?: boolean
   /** Legends that count as already having the item (any kick plate size). */
@@ -100,18 +103,22 @@ const FLAG_RULES: FlagRule[] = [
   {
     label: 'Electric strike (ES column)',
     part: { legend: 'ES' },
+    byName: true,
     wants: (d) => /\bES\b/i.test(strikeValue(d)),
     same: /electric\s*strike/i,
   },
   {
     label: 'Card reader',
     part: { legend: 'CR' },
-    wants: (d) => /\bES\b/i.test(strikeValue(d)) || commentAsks('Card reader', d.comments),
+    byName: true,
+    // Only from the ES column: comments guide the estimator, they decide nothing.
+    wants: (d) => /\bES\b/i.test(strikeValue(d)),
     same: /card\s*reader/i,
   },
   {
     label: 'Reed switch (ES column)',
     part: { legend: 'RS' },
+    byName: true,
     // "RS" in the Electric Strike column, or the Reed Switch column under HW.
     wants: (d) =>
       /\bRS\b/i.test(strikeValue(d)) ||
@@ -127,26 +134,6 @@ const FLAG_RULES: FlagRule[] = [
     perLeaf: true,
     costKey: 'stop',
     same: /door\s*stop/i,
-  },
-  {
-    label: 'Kick plate (comment)',
-    part: { legend: 'KP1' },
-    wants: (d) => commentAsks('Kick plate', d.comments),
-    perLeaf: true,
-    family: /^KP\d+$/,
-    same: /kick\s*plate/i,
-  },
-  {
-    label: 'Vingcard by others (comment)',
-    part: { legend: 'L25' },
-    wants: (d) => commentAsks('Vingcard', d.comments),
-    same: /ving\s*card/i,
-  },
-  {
-    label: 'Door viewer (comment)',
-    part: { sku: 'PEEP' },
-    wants: (d) => commentAsks('Viewer', d.comments),
-    same: /door\s*viewer|peep\s*hole/i,
   },
 ]
 
@@ -250,11 +237,13 @@ export function applyFlagRules<L extends SizingLine>(
     if (rule.costKey && costColumns.includes(rule.costKey)) continue
     const wanting = doors.filter(rule.wants).reduce((s, d) => s + d.qty, 0)
     if (wanting === 0) continue
+    // `active` lists the sheet supplier's parts first, so theirs wins.
     const part =
-      active.find((p) =>
-        rule.part.sku
-          ? p.sku.trim().toUpperCase() === rule.part.sku
-          : p.legend.trim().toUpperCase() === rule.part.legend,
+      active.find(
+        (p) =>
+          (rule.part.sku && p.sku.trim().toUpperCase() === rule.part.sku) ||
+          (rule.part.legend && p.legend.trim().toUpperCase() === rule.part.legend) ||
+          (rule.byName && rule.same.test(`${p.sku} ${p.description}`)),
       ) ?? null
     const name = rule.part.legend ?? rule.part.sku ?? ''
     const already = out.some(
@@ -279,7 +268,8 @@ export function applyFlagRules<L extends SizingLine>(
     }
     const qty = rule.perLeaf ? Math.max(1, leaves) : 1
     out.push(makeLine(part, qty))
-    notes.push(`${rule.label}: added ${name}${qty > 1 ? ` ×${qty}` : ''}`)
+    const shown = rule.part.legend && part.legend.trim().toUpperCase() === rule.part.legend ? rule.part.legend : part.sku
+    notes.push(`${rule.label}: added ${shown}${qty > 1 ? ` ×${qty}` : ''}`)
   }
   return { lines: out, notes }
 }

@@ -86,20 +86,18 @@ async function main(): Promise<void> {
         throw new Error(`Missing supplier ID for ${part.supplier}`)
       }
 
-      const partSeedKey = `part:${part.sku}`
+      // A part is its supplier + number + description (migrations 033-034: the
+      // sheets repeat a number for other sizes and on other suppliers' sheets).
+      const partSeedKey = `part:${part.supplier}:${part.sku}:${part.description}`
       const res = forceOverwrite
         ? await client.query(
             `insert into public.parts (sku, supplier_id, description, unit_cost, active, seed_key)
              values ($1, $2, $3, $4, true, $5)
-             on conflict (sku) do update
-               set supplier_id = excluded.supplier_id,
-                   description = excluded.description,
-                   unit_cost = excluded.unit_cost,
+             on conflict (supplier_id, sku, description) do update
+               set unit_cost = excluded.unit_cost,
                    active = true,
                    seed_key = coalesce(public.parts.seed_key, excluded.seed_key)
-             where public.parts.supplier_id is distinct from excluded.supplier_id
-                or public.parts.description is distinct from excluded.description
-                or public.parts.unit_cost is distinct from excluded.unit_cost
+             where public.parts.unit_cost is distinct from excluded.unit_cost
                 or public.parts.active is distinct from true
                 or public.parts.seed_key is distinct from coalesce(public.parts.seed_key, excluded.seed_key)`,
             [part.sku, mfgId, part.description, part.unit_cost, partSeedKey],
@@ -107,7 +105,7 @@ async function main(): Promise<void> {
         : await client.query(
             `insert into public.parts (sku, supplier_id, description, unit_cost, active, seed_key)
              values ($1, $2, $3, $4, true, $5)
-             on conflict (sku) do update
+             on conflict (supplier_id, sku, description) do update
                set seed_key = excluded.seed_key
              where public.parts.seed_key is null`,
             [part.sku, mfgId, part.description, part.unit_cost, partSeedKey],

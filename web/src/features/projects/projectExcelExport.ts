@@ -4,6 +4,7 @@ import type { DoorGroup, Part, ProjectLine, ProjectVersion } from '@/types/datab
 import { DELIVERY_PER_DOOR } from '@/features/projects/pricing'
 import { doorsOf } from '@/features/projects/doorView'
 import { DEFAULT_EXPORT_TITLE } from '@/features/projects/exportTitle'
+import { firstBySku, supplierFirst } from '@/features/projects/doorSizing'
 
 /**
  * Excel export in the layout of Mena's final "NOVAS Template":
@@ -34,13 +35,13 @@ interface ProjectExportInput {
   groups: DoorGroup[]
   lines: ProjectLine[]
   /** Supplier sheets, in tab order: one worksheet each. Without them, one "HARDWARE" worksheet. */
-  sheets?: { id: string; name: string }[]
+  sheets?: { id: string; name: string; supplier_id?: string | null }[]
   /** Builder of the quote, added to the file name. */
   quoteName?: string
   /** Added to the file name, e.g. the one sheet picked out of several. */
   fileSuffix?: string
   /** Library parts, for each line's supplier (matched by part id, else SKU). */
-  parts?: Pick<Part, 'id' | 'sku' | 'suppliers' | 'legend'>[]
+  parts?: (Pick<Part, 'id' | 'sku' | 'suppliers' | 'legend'> & Partial<Pick<Part, 'supplier_id' | 'active'>>)[]
   /** Suppliers, for a line's chosen manufacturer when it has no part (migration 029). */
   suppliers?: Array<{ id: string; name: string; is_owner_supplied: boolean }>
   /** One block per door (door qty 1) instead of per door group. Totals are the same. */
@@ -155,7 +156,7 @@ export async function buildProjectExportWorkbook({
   if (sheets && sheets.length > 0) {
     const names = worksheetNames(sheets.map((sh) => sh.name))
     sheets.forEach((sh, idx) => {
-      addHardwareWorksheet(wb, names[idx], lines.filter((l) => l.sheet_id === sh.id))
+      addHardwareWorksheet(wb, names[idx], lines.filter((l) => l.sheet_id === sh.id), sh.supplier_id ?? null)
     })
   } else {
     addHardwareWorksheet(wb, 'HARDWARE', lines)
@@ -164,14 +165,17 @@ export async function buildProjectExportWorkbook({
   const buf = await wb.xlsx.writeBuffer()
   return buf as ArrayBuffer
 
-  function addHardwareWorksheet(book: ExcelJS.Workbook, worksheetName: string, lines: ProjectLine[]) {
+  function addHardwareWorksheet(book: ExcelJS.Workbook, worksheetName: string, lines: ProjectLine[], sheetSupplierId: string | null = null) {
     const ws = book.addWorksheet(worksheetName)
     const markupRate = Number(version.markup_pct ?? 15) / 100
     const markupFactor = 1 + markupRate
 
     // Supplier per line: from its library part (by id, else by SKU).
     const partById = new Map(parts.map((p) => [p.id, p]))
-    const partBySku = new Map(parts.map((p) => [p.sku.trim().toUpperCase(), p]))
+    // A part number can repeat (another supplier or size): the sheet supplier's active one wins.
+    const partBySku = firstBySku(
+      [...supplierFirst(parts.filter((p) => p.active !== false), sheetSupplierId), ...supplierFirst(parts.filter((p) => p.active === false), sheetSupplierId)],
+    )
     // As in the grid: the line's part; else (no manufacturer chosen) the part with its SKU.
     const partOf = (line: ProjectLine) =>
       (line.part_id ? partById.get(line.part_id) : undefined) ??

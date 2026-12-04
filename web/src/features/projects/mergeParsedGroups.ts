@@ -124,6 +124,7 @@ export function buildMergedGroup(
       .join(' · '),
     activities,
     extra_hinges: hinge?.extraHinges ?? null,
+    door_details: [...new Set(plan.groups.flatMap((g) => g.door_details ?? []))],
     // Every group's prep / install cell values ("22/44" when they differ).
     prep_values: plan.groups.reduce<Record<string, string>>((acc, g) => joinValues(acc, g.prep_values ?? {}), {}),
   }

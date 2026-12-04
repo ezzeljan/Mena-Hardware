@@ -99,18 +99,47 @@ function widthFamily(legend: string): string | null {
 /** The parts library indexed once, shared by every group's sizing and flag rules. */
 export interface PartIndex {
   all: SizingPart[];
+  /** Active parts, the sheet's supplier first (see supplierFirst). */
   active: SizingPart[];
   byId: Map<string, SizingPart>;
   bySku: Map<string, SizingPart>;
+  /** The quote sheet's supplier, whose parts rules pick first. */
+  supplierId: string | null;
 }
 
-export function makePartIndex(parts: SizingPart[]): PartIndex {
+/**
+ * A quote sheet is one supplier's price for the whole job: suppliers are
+ * compared by sheet total, so within a sheet the parts come from that sheet's
+ * supplier. Rules take the first part that fits, so the sheet supplier's part
+ * wins and another supplier's part is used only when the sheet's has none.
+ */
+export function makePartIndex(parts: SizingPart[], supplierId: string | null = null): PartIndex {
+  const active = supplierFirst(parts.filter((p) => p.active), supplierId);
   return {
     all: parts,
-    active: parts.filter((p) => p.active),
+    active,
     byId: new Map(parts.map((p) => [p.id, p])),
-    bySku: new Map(parts.map((p) => [p.sku.trim().toUpperCase(), p])),
+    bySku: firstBySku([...active, ...supplierFirst(parts.filter((p) => !p.active), supplierId)]),
+    supplierId,
   };
+}
+
+/** The sheet supplier's parts first; otherwise the order is kept (the oldest
+ *  part first, as the library is loaded). Price never decides. */
+export function supplierFirst<P extends { supplier_id?: string | null }>(parts: P[], supplierId: string | null | undefined): P[] {
+  if (!supplierId) return parts;
+  return [...parts.filter((p) => p.supplier_id === supplierId), ...parts.filter((p) => p.supplier_id !== supplierId)];
+}
+
+/** A part number can repeat (another supplier, another size): the first one in
+ *  the list wins (with supplierFirst, the sheet supplier's). */
+export function firstBySku<P extends { sku: string }>(parts: P[]): Map<string, P> {
+  const map = new Map<string, P>();
+  for (const p of parts) {
+    const key = p.sku.trim().toUpperCase();
+    if (!map.has(key)) map.set(key, p);
+  }
+  return map;
 }
 
 export const toPartIndex = (parts: SizingPart[] | PartIndex): PartIndex =>

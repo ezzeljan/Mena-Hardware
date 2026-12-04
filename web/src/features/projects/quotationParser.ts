@@ -46,6 +46,11 @@ export interface ParsedQuotationDoor {
    */
   lock_cost: string;
   /**
+   * The DOOR TYPE (or LEAF TYPE) column under DOOR DETAILS, right of QTY:
+   * "MAXI 2HR PLY 47mm" ('' when none). It sets the hinge size (hingeRules.ts).
+   */
+  door_detail?: string;
+  /**
    * The prep / install cells as written, by item ("Closer" -> "44",
    * "Extra hinge" -> "9"); shown beside each item, not part of the group key.
    */
@@ -87,6 +92,8 @@ export interface ParsedDoorGroupPreview {
   activities: DoorActivities;
   /** LOCK PREP / LOCK INST of every door in the group (part of the hardware, so the same). */
   lock_cost: string;
+  /** Each different DOOR TYPE detail of the group's doors ("MAXI 2HR PLY 47mm"). */
+  door_details?: string[];
   /** Each prep / install item's cell values across the group's doors ("22" or "22/44"). */
   prep_values?: Record<string, string>;
 }
@@ -170,6 +177,8 @@ interface ColumnMap {
   extraHinge?: number;
   lockPrep?: number;
   lockInst?: number;
+  /** DOOR TYPE (or LEAF TYPE) under DOOR DETAILS, right of QTY. */
+  doorDetail?: number;
   qty: number;
   /** PREPARATION / INSTALLATION COST activity columns: [activity, column]. */
   activities: Array<[ActivityKey, number]>;
@@ -287,6 +296,8 @@ function matchColumns(row: ExcelJS.Row, maxCol: number, hwBand: Set<number> = ne
     else if (h === 'extra hinge fr' && !found.extraHinge) found.extraHinge = c;
     else if (found.qty && h === 'lock prep' && !found.lockPrep) found.lockPrep = c;
     else if (found.qty && h === 'lock inst' && !found.lockInst) found.lockInst = c;
+    // Right of QTY, under DOOR DETAILS: "MAXI 2HR PLY 47mm" (the left Door Type is the tag).
+    else if (found.qty && (h === 'door type' || h === 'leaf type') && !found.doorDetail) found.doorDetail = c;
     // Hardware is in the door schedule, left of QTY; the prep / install
     // costs are right of it (both can have a "Stop" or "Closer" column).
     else if (!found.qty && (h in HARDWARE_COLUMNS || hwBand.has(c))) {
@@ -521,6 +532,7 @@ export async function parseQuotationWorkbook(
     const leaf2Width = get(row, cols.leaf2Width);
     const leaf3Width = get(row, cols.leaf3Width);
     const leafs = get(row, cols.leafs);
+    const doorDetail = get(row, cols.doorDetail);
     const schedComments = get(row, cols.scheduleComments);
     // A comment typed once but merged across the comment columns is read once
     // (in the cell it starts in).
@@ -627,6 +639,7 @@ export async function parseQuotationWorkbook(
         // Raw costs for now; turned into quantities once every row is read.
         activities: { ...activityRaw },
         lock_cost: lockCost,
+        door_detail: doorDetail.replace(/\s+/g, ' ').trim(),
         prep_values: { ...prepValues },
         variation,
       };

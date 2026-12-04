@@ -3,8 +3,7 @@
  * doorActivities.ts) checked against the lines from its standard set.
  *
  *   - Priced but not in the set     -> the part is added (any door stop for
- *     now: floor mount; a slide-arm closer when the comments say slide arm /
- *     parallel, else the standard closer).
+ *     now: floor mount; the standard closer).
  *   - In the set, fewer than priced -> the quantity is raised.
  *   - In the set, not priced        -> the line is kept and flagged for the
  *     estimator (only when the quotation has that activity column at all).
@@ -61,10 +60,8 @@ const ACTIVITY_RULES: ActivityRule[] = [
   {
     key: 'closer',
     is: (l, d) => /^C\d+B?$/.test(l) || /closer/i.test(d),
-    pick: (door, a) =>
-      /slide\s*arm|parallel/i.test(door.comments)
-        ? (byLegend(a, 'C3') ?? byLegend(a, 'C4'))
-        : (byLegend(a, 'C4') ?? byDescription(a, /closer/i)),
+    // The standard closer (comments only guide the estimator, they don't pick parts).
+    pick: (_door, a) => byLegend(a, 'C4') ?? byDescription(a, /closer/i),
   },
   {
     key: 'kickplate',

@@ -103,6 +103,9 @@ interface QuotationImportWizardProps {
   nextVersionNo?: number
 }
 
+/** A review table column only as wide as its content (the comments take the spare room). */
+const FIT = 'w-px whitespace-nowrap'
+
 const CUSTOM_SET_VALUE = '__CUSTOM__'
 /** Dropdown value for a custom door group already used in the project: prefix + its name. */
 const SAVED_CUSTOM_PREFIX = '__CUSTOM__:'
@@ -234,6 +237,8 @@ export function QuotationImportWizard({
           supabase
             .from('parts')
             .select('id, sku, legend, description, supplier_id, unit_cost, active, folder_id')
+            // Oldest first: when a part number repeats (MMHINGE), the rules pick the original.
+            .order('created_at', { ascending: true })
             .order('id', { ascending: true })
             .range(from, to),
         ),
@@ -354,20 +359,21 @@ export function QuotationImportWizard({
     [genericQuery.data],
   )
 
-  const partBySku = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const p of partsQuery.data ?? []) {
-      map.set(p.sku.trim().toUpperCase(), p.id)
-    }
-    return map
-  }, [partsQuery.data])
-
   // Each new group's lines: the matched set's lines, plus items the schedule
   // asks for (ES, CR, RS, kick plate, Vingcard, viewer; see doorFlags.ts), then
   // sized for the group's door (hinges, seal lengths, drop seal / kick plate
   // widths; see doorSizing.ts).
   // Built once per load / parse, not per group or per keystroke.
-  const partIndex = useMemo(() => makePartIndex(partsQuery.data ?? []), [partsQuery.data])
+  // The quote sheet's supplier first: suppliers are compared by sheet total.
+  const partIndex = useMemo(
+    () => makePartIndex(partsQuery.data ?? [], genericSupplierId),
+    [partsQuery.data, genericSupplierId],
+  )
+  // A set line's part by SKU (a repeated SKU: the sheet supplier's).
+  const partBySku = useMemo(
+    () => new Map([...partIndex.bySku].map(([sku, p]) => [sku, p.id])),
+    [partIndex],
+  )
   // HW column headers as in the quotation ("Self Closing"), for the hardware lists.
   const hwHeaders = useMemo(() => parseResult?.hardwareHeaders ?? [], [parseResult])
   const doorByRow = useMemo(
@@ -425,9 +431,13 @@ export function QuotationImportWizard({
             }
           }
           if (picked.how !== 'preferred') {
-            genericNotes.push(
-              `${generic.description} → ${picked.part.sku} (${picked.how === 'folder' ? "the supplier's closest part" : 'the default part'})`,
-            )
+            const how =
+              picked.how === 'default'
+                ? 'the default part'
+                : (picked.matches ?? 1) > 1
+                  ? `${picked.matches} of the supplier's parts match — check which`
+                  : "the supplier's closest part"
+            genericNotes.push(`${generic.description} → ${picked.part.sku} (${how})`)
           }
           return {
             ...base,
@@ -489,8 +499,18 @@ export function QuotationImportWizard({
         partIndex,
         addedLine,
       )
-      // Hinge column: LO lift off, BH ball bearing.
-      const hinged = applyHingeType(locked.lines, m.group.hardware, partIndex, addedLine)
+      // Hinges: lift off for a bathroom (else the Hinge column: LO / BH); the
+      // size from the DOOR TYPE detail (MINI / under 40mm 100X75, MAXI / 40mm+ 100X100).
+      const hinged = applyHingeType(
+        locked.lines,
+        {
+          hardware: m.group.hardware,
+          room: m.group.match_room || m.group.room_name,
+          doorDetails: m.group.door_details ?? [],
+        },
+        partIndex,
+        addedLine,
+      )
       const flagged = applyFlagRules(hinged.lines, doors, leaves, partIndex, addedLine, {
         costColumns: parseResult?.activityColumns ?? [],
         activities: m.group.activities ?? {},
@@ -909,12 +929,8 @@ export function QuotationImportWizard({
   }
 
   const matchedCount = draftMatches.filter((m) => Boolean(m.matchedSetId)).length
-  const customCount = draftMatches.filter(
-    (m) => m.matchStatus === 'manual' && !m.matchedSetId,
-  ).length
-  const blankCustomCount = draftMatches.filter(
-    (m) => m.matchStatus === 'manual' && !m.matchedSetId && !m.customGroupName.trim(),
-  ).length
+  // Every group without a standard set is saved as a custom door group.
+  const customCount = draftMatches.filter((m) => !m.matchedSetId).length
   const confirmedOrManualCount = draftMatches.filter(
     (m) => m.matchStatus === 'confirmed' || m.matchStatus === 'manual',
   ).length
@@ -949,9 +965,6 @@ export function QuotationImportWizard({
       if (lookupsFailed) throw new Error("The parts library or generic items didn't load — retry before saving.")
       if (!uploadedFile || !parseResult) {
         throw new Error('Quotation workbook is required.')
-      }
-      if (unmatchedCount > 0 || blankCustomCount > 0) {
-        throw new Error('All door groups must be matched or have a custom door group name.')
       }
       if (isReimport ? !quoteId : !builderName.trim() || !supplier) {
         throw new Error(isReimport ? 'No quote selected.' : 'Choose the builder and supplier first.')
@@ -1118,16 +1131,11 @@ export function QuotationImportWizard({
       return
     }
     if (step === 1) {
-      if (unmatchedCount > 0 || draftMatches.length === 0) {
-        setStepError(
-          `Cannot proceed: ${unmatchedCount} door group(s) are still unmatched. Match each door group to a Standard Set or choose Custom.`,
-        )
-        return
-      }
-      if (blankCustomCount > 0) {
-        setStepError(
-          `Cannot proceed: ${blankCustomCount} custom door group(s) are missing a custom door group name.`,
-        )
+      // A group with no standard set (unmatched, or custom with or without a
+      // name) is saved as a custom door group: its hardware is built from the
+      // quotation and shows as added (highlighted) in the grid.
+      if (draftMatches.length === 0) {
+        setStepError('Cannot proceed: there are no door groups.')
         return
       }
       if (lowConfidenceAutoCount > 0) {
@@ -1495,32 +1503,32 @@ export function QuotationImportWizard({
               {/* Up to 70% of the screen height: the lists are long. */}
               <div className="max-h-[70vh] overflow-y-auto border border-neutral-200">
                 {previewTab === 'groups' && (
-                  <Table>
+                  <Table className="[&_td]:px-2 [&_th]:px-2">
                     <TableHeader>
                       <TableRow>
-                        <TableHead>#</TableHead>
-                        <TableHead>Door Tag</TableHead>
-                        <TableHead>Room Name</TableHead>
-                        <TableHead>Classification</TableHead>
-                        <TableHead>Leaf</TableHead>
-                        <TableHead>Size</TableHead>
-                        <TableHead>Builder HW</TableHead>
-                        <TableHead>Prep / Install</TableHead>
+                        <TableHead className={FIT}>#</TableHead>
+                        <TableHead className={FIT}>Door Tag</TableHead>
+                        <TableHead className="w-px min-w-44">Room Name</TableHead>
+                        <TableHead className={FIT}>Classification</TableHead>
+                        <TableHead className={FIT}>Leaf</TableHead>
+                        <TableHead className={FIT}>Size</TableHead>
+                        <TableHead className={FIT}>Builder HW</TableHead>
+                        <TableHead className={FIT}>Prep / Install</TableHead>
                         <TableHead>Comments</TableHead>
-                        <TableHead className="text-right">Qty</TableHead>
+                        <TableHead className={`${FIT} text-right`}>Qty</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {parseResult.groups.map((g) => (
                         <TableRow key={g.group_key}>
-                          <TableCell className="tabular-nums text-xs">{g.position}</TableCell>
-                          <TableCell className="tabular-nums text-xs font-semibold">
+                          <TableCell className="tabular-nums text-xs whitespace-nowrap">{g.position}</TableCell>
+                          <TableCell className="tabular-nums text-xs font-semibold whitespace-nowrap">
                             {g.door_tag || '—'}
                           </TableCell>
                           <TableCell className="text-xs font-medium">{g.room_name}</TableCell>
-                          <TableCell className="text-xs">{g.classification ?? '—'}</TableCell>
-                          <TableCell className="text-xs">{g.leaf ?? '—'}</TableCell>
-                          <TableCell className="tabular-nums text-xs">{g.door_size ?? '—'}</TableCell>
+                          <TableCell className="text-xs whitespace-nowrap">{g.classification ?? '—'}</TableCell>
+                          <TableCell className="text-xs whitespace-nowrap">{g.leaf ?? '—'}</TableCell>
+                          <TableCell className="tabular-nums text-xs whitespace-nowrap">{g.door_size ?? '—'}</TableCell>
                           <TableCell>
                             <HardwareCell hardware={g.hardware} headers={hwHeaders} prepValues={g.prep_values} part="builder" />
                           </TableCell>
@@ -1528,7 +1536,7 @@ export function QuotationImportWizard({
                             <HardwareCell hardware={g.hardware} headers={hwHeaders} prepValues={g.prep_values} part="prep" />
                           </TableCell>
                           <TableCell>
-                            <CommentsCell doors={g.source_rows.map((row) => doorByRow.get(row))} />
+                            <CommentsCell className="min-w-72" doors={g.source_rows.map((row) => doorByRow.get(row))} />
                           </TableCell>
                           <TableCell className="tabular-nums text-xs text-right font-semibold">
                             {g.door_qty}
@@ -1540,26 +1548,26 @@ export function QuotationImportWizard({
                 )}
 
                 {previewTab === 'doors' && (
-                  <Table>
+                  <Table className="[&_td]:px-2 [&_th]:px-2">
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Row</TableHead>
-                        <TableHead>Door Ref</TableHead>
-                        <TableHead>Room Name</TableHead>
-                        <TableHead>Classification</TableHead>
-                        <TableHead>Leaf</TableHead>
-                        <TableHead>Size</TableHead>
-                        <TableHead>Builder HW</TableHead>
-                        <TableHead>Prep / Install</TableHead>
+                        <TableHead className={FIT}>Row</TableHead>
+                        <TableHead className={FIT}>Door Ref</TableHead>
+                        <TableHead className="w-px min-w-44">Room Name</TableHead>
+                        <TableHead className={FIT}>Classification</TableHead>
+                        <TableHead className={FIT}>Leaf</TableHead>
+                        <TableHead className={FIT}>Size</TableHead>
+                        <TableHead className={FIT}>Builder HW</TableHead>
+                        <TableHead className={FIT}>Prep / Install</TableHead>
                         <TableHead>Comments</TableHead>
-                        <TableHead className="text-right">Qty</TableHead>
+                        <TableHead className={`${FIT} text-right`}>Qty</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {parseResult.doors.slice(0, 200).map((d) => (
                         <TableRow key={`${d.source_row}-${d.door_ref}`}>
-                          <TableCell className="tabular-nums text-xs">{d.source_row}</TableCell>
-                          <TableCell className="text-xs">
+                          <TableCell className="tabular-nums text-xs whitespace-nowrap">{d.source_row}</TableCell>
+                          <TableCell className="text-xs whitespace-nowrap">
                             {d.door_ref}
                             {d.variation && (
                               <span className="ml-1 inline-block border border-green-700 bg-green-50 px-1 text-[10px] font-semibold uppercase text-green-800">
@@ -1568,9 +1576,9 @@ export function QuotationImportWizard({
                             )}
                           </TableCell>
                           <TableCell className="text-xs font-medium">{d.room_name}</TableCell>
-                          <TableCell className="text-xs">{d.classification ?? '—'}</TableCell>
-                          <TableCell className="text-xs">{d.leaf ?? '—'}</TableCell>
-                          <TableCell className="tabular-nums text-xs">{d.door_size ?? '—'}</TableCell>
+                          <TableCell className="text-xs whitespace-nowrap">{d.classification ?? '—'}</TableCell>
+                          <TableCell className="text-xs whitespace-nowrap">{d.leaf ?? '—'}</TableCell>
+                          <TableCell className="tabular-nums text-xs whitespace-nowrap">{d.door_size ?? '—'}</TableCell>
                           <TableCell>
                             <HardwareCell hardware={d.hardware} headers={hwHeaders} prepValues={d.prep_values} part="builder" />
                           </TableCell>
@@ -1578,7 +1586,7 @@ export function QuotationImportWizard({
                             <HardwareCell hardware={d.hardware} headers={hwHeaders} prepValues={d.prep_values} part="prep" />
                           </TableCell>
                           <TableCell>
-                            <CommentsCell doors={[d]} />
+                            <CommentsCell className="min-w-72" doors={[d]} />
                           </TableCell>
                           <TableCell className="tabular-nums text-xs text-right">{d.qty}</TableCell>
                         </TableRow>
@@ -1840,6 +1848,20 @@ export function QuotationImportWizard({
             </div>
           </div>
 
+          {unmatchedCount > 0 && (
+            <p
+              className="flex items-start gap-2 border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+              data-testid="unmatched-notice"
+            >
+              <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span>
+                {unmatchedCount} door group{unmatchedCount === 1 ? ' has' : 's have'} no standard set. They&apos;ll be
+                saved as custom door groups, with hardware suggested from the quotation and highlighted in the grid.
+                Pick a set if one fits.
+              </span>
+            </p>
+          )}
+
           <div className="flex flex-wrap items-center gap-2" data-testid="matching-filter">
             <div className="relative w-full max-w-xs">
               <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-neutral-400" />
@@ -1998,9 +2020,7 @@ export function QuotationImportWizard({
                             className="h-8 w-full max-w-xs border border-neutral-300 bg-white px-2 text-xs text-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950"
                           >
                             <option value="">— Unmatched —</option>
-                            <option value={CUSTOM_SET_VALUE}>
-                              Custom (Type door group...)
-                            </option>
+                            <option value={CUSTOM_SET_VALUE}>Custom door group</option>
                             {savedCustomNames.length > 0 && (
                               <optgroup label="Custom Door Groups (this project)">
                                 {savedCustomNames.map((name) => (
@@ -2034,7 +2054,7 @@ export function QuotationImportWizard({
                               aria-label={`Custom door group for ${g.room_name}`}
                               value={item.customGroupName}
                               onCommit={(name) => updateCustomGroupName(g.group_key, name)}
-                              placeholder="Type custom door group..."
+                              placeholder="Name (optional, to reuse it)"
                               className="h-8 w-full max-w-xs text-xs"
                             />
                           )}
@@ -2190,10 +2210,7 @@ export function QuotationImportWizard({
             size="sm"
             disabled={
               parsing ||
-              (step === 1 &&
-                (unmatchedCount > 0 ||
-                  blankCustomCount > 0 ||
-                  draftMatches.length === 0))
+              (step === 1 && draftMatches.length === 0)
             }
             onClick={handleNext}
           >

@@ -25,8 +25,23 @@ function ItemList({ items, className = 'text-neutral-600', testId }: { items: st
 }
 
 /**
+ * One Builder HW item after its check mark: the column's name ("Lock"); for
+ * Electric Strike, what the cell says ("ES RS", "RS"); for Door Grille just the
+ * name ("DG" only repeats it); other codes after the name ("Hinge: LO").
+ */
+function builderText(b: { label: string; header: string; value: string | null }) {
+  if (b.label === 'ES' && b.value) return b.value
+  if (b.value === null || b.label === 'Grille') return b.header
+  return (
+    <>
+      {b.header}: <span className="tabular-nums font-semibold">{b.value}</span>
+    </>
+  )
+}
+
+/**
  * A door's hardware, one item per line, in groups: "Builder" (the door
- * schedule's HW columns, named as in the quotation; a YES shows a check mark),
+ * schedule's HW columns, named as in the quotation, each with a check mark),
  * items the comments ask for, then "Prep / Install" (the PREPARATION /
  * INSTALLATION items).
  */
@@ -40,13 +55,14 @@ export function HardwareCell({
   hardware: string | null | undefined
   headers: Array<[string, string]>
   prepValues?: Record<string, string>
-  /** 'builder': the HW columns and comment items only; 'prep': prep / install only (own table columns). */
+  /** 'builder': the door schedule's HW columns only; 'prep': prep / install only (own table columns). */
   part?: 'all' | 'builder' | 'prep'
   className?: string
 }) {
   const parts = hardwareParts(hardware ?? '', headers, prepValues)
   const builder = part === 'prep' ? [] : parts.builder
-  const comments = part === 'prep' ? [] : parts.comments
+  // The Builder HW column is strictly the door schedule's columns.
+  const comments = part === 'all' ? parts.comments : []
   const prep = part === 'builder' ? [] : parts.prep
   if (builder.length === 0 && comments.length === 0 && prep.length === 0) {
     return <span className="text-neutral-400">—</span>
@@ -61,16 +77,8 @@ export function HardwareCell({
           <ul className={`space-y-0.5 text-[11px] ${className}`} data-testid="hardware-items">
             {builder.map((b) => (
               <li key={b.header} className="flex items-center gap-1 whitespace-nowrap">
-                {b.value === null ? (
-                  <>
-                    <Check className="h-3 w-3 shrink-0 text-green-700" aria-label="Yes" />
-                    {b.header}
-                  </>
-                ) : (
-                  <>
-                    {b.header}: <span className="tabular-nums font-semibold">{b.value}</span>
-                  </>
-                )}
+                <Check className="h-3 w-3 shrink-0 text-green-700" aria-label="Yes" />
+                {builderText(b)}
               </li>
             ))}
           </ul>
@@ -96,7 +104,14 @@ export function HardwareCell({
  * A door's or group's quotation comments, each once, in two groups: Door
  * Schedule Comments, then Mena Contractors Comments.
  */
-export function CommentsCell({ doors }: { doors: Array<CommentSource | undefined> }) {
+export function CommentsCell({
+  doors,
+  className = 'max-w-xs',
+}: {
+  doors: Array<CommentSource | undefined>
+  /** Width: at most 20rem by default; a table can let it take the spare room instead. */
+  className?: string
+}) {
   const distinct = (texts: Array<string | undefined>) => [
     ...new Set(texts.flatMap((c) => (c ?? '').split(' | ')).map((c) => c.trim()).filter(Boolean)),
   ]
@@ -137,7 +152,7 @@ export function CommentsCell({ doors }: { doors: Array<CommentSource | undefined
     </div>
   )
   return (
-    <div className="max-w-xs space-y-1 text-[11px] text-neutral-700" data-testid="row-comments">
+    <div className={`${className} space-y-1 text-[11px] text-neutral-700`} data-testid="row-comments">
       {schedule.length > 0 && group('Door Schedule Comments', schedule, 'schedule-comments', false)}
       {mena.length > 0 && group('Mena Contractors Comments', mena, 'mena-comments', schedule.length > 0)}
     </div>
