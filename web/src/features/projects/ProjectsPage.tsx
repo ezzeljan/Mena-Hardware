@@ -278,6 +278,7 @@ export function ProjectsPage() {
                       <StageSelect
                         projectId={project.id}
                         stage={project.stage}
+                        hasWinner={!!project.awarded_quote_id}
                         label={`Stage of ${projectDisplayName(project)}`}
                       />
                     ) : (

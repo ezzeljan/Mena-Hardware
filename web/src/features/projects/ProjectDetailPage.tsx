@@ -210,7 +210,7 @@ export function ProjectDetailPage() {
     ? estimators.length === 0
       ? 'Waiting for the PM to assign an estimator.'
       : null
-    : project.stage === 'awarded'
+    : project.stage === 'awarded' && project.awarded_quote_id
       ? 'Awarded — no new quotes.'
       : null
 
@@ -282,6 +282,7 @@ export function ProjectDetailPage() {
               <StageSelect
                 projectId={project.id}
                 stage={project.stage ?? 'tender'}
+                hasWinner={!!project.awarded_quote_id}
                 label={`Stage of ${displayName}`}
               />
             ) : (

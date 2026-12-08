@@ -88,7 +88,8 @@ export function useProjectDetail(id: string | undefined) {
   /** Edit project details. */
   const canEditInfo = isAdmin || isProjectPm
   /** New builder quotes only at Tender. */
-  const canAddQuote = canEditContent && project?.stage !== 'awarded'
+  // Quotes can be added at Tender, and on an Awarded project until its winner is picked.
+  const canAddQuote = canEditContent && !(project?.stage === 'awarded' && project.awarded_quote_id)
 
   return {
     projectQuery,

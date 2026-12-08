@@ -84,6 +84,8 @@ interface StageSelectProps {
   stage: ProjectStage
   /** Accessible name, e.g. "Stage of SV002 — McLaren". */
   label?: string
+  /** Awarded with the winning quote picked (a project created as Awarded has none yet). */
+  hasWinner?: boolean
 }
 
 /**
@@ -91,7 +93,7 @@ interface StageSelectProps {
  * and admins. The menu is portalled and fixed-positioned so table scrolling
  * never clips it.
  */
-export function StageSelect({ projectId, stage, label = 'Project stage' }: StageSelectProps) {
+export function StageSelect({ projectId, stage, label = 'Project stage', hasWinner = true }: StageSelectProps) {
   const mutation = useUpdateProjectStage()
   const shown = mutation.isPending && mutation.variables ? mutation.variables.stage : stage
   const [open, setOpen] = useState(false)
@@ -117,7 +119,8 @@ export function StageSelect({ projectId, stage, label = 'Project stage' }: Stage
 
   const choose = (value: ProjectStage) => {
     close()
-    if (value === stage) return
+    // Awarded with no winner yet: choosing Awarded again picks the winner.
+    if (value === stage && !(value === 'awarded' && !hasWinner)) return
     if (value === 'awarded') {
       // Pick the winning quote and supplier first.
       mutation.reset()
@@ -170,6 +173,19 @@ export function StageSelect({ projectId, stage, label = 'Project stage' }: Stage
         {STAGE_LABEL[shown]}
         <ChevronDown className={`h-3 w-3 opacity-70 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
+      {stage === 'awarded' && !hasWinner && (
+        <button
+          type="button"
+          onClick={() => {
+            mutation.reset()
+            setAwardOpen(true)
+          }}
+          className="ml-1.5 text-[11px] font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900"
+          title="Created as Awarded: pick the winning quote and supplier sheet once its quote is approved"
+        >
+          Pick winning quote
+        </button>
+      )}
 
       {open &&
         pos &&

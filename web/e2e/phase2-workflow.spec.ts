@@ -729,7 +729,7 @@ async function signIn(page: Page, role: Role) {
   ).toBeVisible()
 }
 
-async function createProjectViaForm(page: Page, opts: { estimators?: string[] } = {}) {
+async function createProjectViaForm(page: Page, opts: { estimators?: string[]; stage?: 'Tender' | 'Awarded' } = {}) {
   await page.getByRole('link', { name: 'Projects', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
   await page.getByRole('button', { name: 'New Project' }).click()
@@ -743,6 +743,9 @@ async function createProjectViaForm(page: Page, opts: { estimators?: string[] } 
   for (const name of opts.estimators ?? []) {
     await page.getByTestId('new-project-estimators').getByRole('checkbox', { name }).check()
   }
+  // Stage: Tender unless asked.
+  await expect(page.getByLabel('Stage')).toHaveValue('tender')
+  if (opts.stage) await page.getByLabel('Stage').selectOption({ label: opts.stage })
   await page.getByRole('button', { name: 'Create Project' }).click()
 
   await expect(page.getByRole('heading', { name: PROJECT_NAME })).toBeVisible()
@@ -850,6 +853,23 @@ test('PM creates a project (auto-assigned), cannot import, assigns an estimator'
   ])
   await expect(page.getByText('Waiting for the PM to assign an estimator.')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'New Quote' })).toHaveCount(0)
+})
+
+test('PM creates a project as Awarded; the winning quote is picked later', async ({ page }) => {
+  const state = await mockSupabase(page, 'pm')
+  await signIn(page, 'pm')
+  await page.getByRole('link', { name: 'Projects', exact: true }).click()
+  await page.getByRole('button', { name: 'New Project' }).click()
+  await page.getByLabel('Stage').selectOption({ label: 'Awarded' })
+  await expect(page.getByText('The winning quote is picked later on the project page')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await createProjectViaForm(page, { stage: 'Awarded' })
+
+  expect(state.project?.stage).toBe('awarded')
+  await expect(page.getByTestId('project-stage-select')).toHaveText(/Awarded/)
+  // No winner yet: the page offers to pick it, and quotes aren't locked.
+  await expect(page.getByRole('button', { name: 'Pick winning quote' })).toBeVisible()
+  await expect(page.getByText('Awarded — no new quotes.')).toHaveCount(0)
 })
 
 test('PM assigns estimators while creating the project', async ({ page }) => {
